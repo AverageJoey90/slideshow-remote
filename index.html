@@ -92,6 +92,14 @@
   #upBox { background: #0f1522; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-top: 10px; }
   #upBox .bar { height: 10px; border-radius: 99px; background: #26314a; overflow: hidden; margin: 8px 0; }
   #upBox .bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .3s; }
+  #vidKeepBar { position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 12px); z-index: 90; display: none;
+    margin: 0 auto; max-width: 540px;
+    background: #1b2a44; border: 1px solid var(--acc); border-radius: 16px; padding: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  #vidKeepBar.show { display: block; }
+  #vidKeepBar b { display: block; font-size: 17px; }
+  #vidKeepBar .sub { margin: 2px 0 10px; }
+  #vidKeepBar .two { display: flex; gap: 8px; }
+  #vidKeepBar .two button { flex: 1; }
   .admin-warn { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(245,166,35,.12);
     border: 1px solid rgba(245,166,35,.55); color: #ffd28a; font-size: 14px; line-height: 1.45; }
   .admin-warn b { display: block; color: #ffb840; font-size: 15px; margin-bottom: 4px; letter-spacing: .02em; }
@@ -283,6 +291,41 @@
       The newest PowerPoint is the one that shows — tap <b>Show</b> to switch to another, <b>⬇</b> to download a copy.
       <span id="btUpHint">Uploading goes over Bluetooth, so it's slow (roughly 1–3 minutes per MB): keep this app open and the
       phone unlocked until it finishes. Shrink big files first (PowerPoint: File → Compress Pictures).</span></div>
+  </div>
+
+  <div class="card always" id="videoCard" hidden>
+    <h2>Video</h2>
+    <div class="field"><label for="vidRes">Resolution</label>
+      <select id="vidRes">
+        <option value="720">720p (1280×720) — recommended</option>
+        <option value="1080">1080p (1920×1080)</option>
+        <option value="auto">Auto (the TV's choice)</option>
+        <option value="other" disabled hidden>Set by hand on the Pi</option>
+      </select></div>
+    <div class="sub" id="vidResNote" style="margin:-4px 0 10px">Changing it restarts the screen (about 10 seconds). You'll be asked to keep it — if you don't within 45 seconds, it goes back by itself.</div>
+    <div id="vidPage">
+      <div class="field"><label for="slideFade">Slide change</label>
+        <select id="slideFade" data-key="slideFade">
+          <option value="fade">Fade</option><option value="quick">Quick fade</option><option value="cut">Cut (no fade — lightest for the Pi)</option>
+        </select></div>
+      <div class="row"><label for="edgeMargin">Screen edge margin</label><input type="range" id="edgeMargin" min="0" max="5" step="0.5" data-key="edgeMargin"><span class="val" id="edgeMarginVal"></span></div>
+      <div class="sub" style="margin:-2px 0 10px">For TVs that cut off the edges — shrinks the whole picture slightly.</div>
+    </div>
+    <div class="field"><label for="vidGpu">Graphics memory limit</label>
+      <select id="vidGpu"><option value="normal">Normal</option><option value="low">Low (if the screen freezes) — restarts the screen</option></select></div>
+    <div class="row"><label for="vidTv">Turn the TV off and on with the sleep schedule</label><label class="switch"><input type="checkbox" id="vidTv"><span></span></label></div>
+    <div class="sub" style="margin-top:2px">On waking it also switches the TV to the slideshow (HDMI-CEC — most TVs; LG calls it SimpLink).</div>
+    <div class="admin-warn">
+      <b>⚠ Administrator tool</b>
+      Resolution and memory limit restart the slideshow screen. 720p is recommended for a Pi 3 — 1080p uses about
+      twice the graphics memory (the cause of screen freezes) and runs hotter.
+    </div>
+  </div>
+
+  <div id="vidKeepBar" role="alertdialog">
+    <b id="vidKeepTitle">Keep this resolution?</b>
+    <div class="sub" id="vidKeepLeft"></div>
+    <div class="two"><button class="big" id="vidKeepYes" type="button">Keep</button><button class="ghost big" id="vidKeepNo" type="button">Go back</button></div>
   </div>
 
   <div class="card always" id="updCard">
@@ -707,8 +750,51 @@
     } catch (e) { say('Couldn\'t restart it: ' + e.message, true); }
     finally { $('restartScreen').disabled = false; }
   };
+  // ---------- Video (resolution, memory limit, TV control) — kept by the Pi itself ----------
+  const RES_LABEL = { '1280x720': '720p (1280×720)', '1920x1080': '1080p (1920×1080)', auto: "the TV's choice (auto)" };
+  let vid = null, vidDeadline = 0, vidTick = null, vidBusy = false;
+  function drawVideo(v) {
+    $('videoCard').hidden = !v;
+    vid = v || null;
+    if (!v) { $('vidKeepBar').classList.remove('show'); return; }
+    if (!vidBusy) { $('vidRes').value = v.res; $('vidGpu').value = v.gpu; }
+    if (!vidBusy) $('vidTv').checked = !!v.tv;
+    $('vidPage').hidden = !cfg;                       // (slide change / margin need the slideshow running)
+    const p = v.pending;
+    $('vidKeepBar').classList.toggle('show', !!p);
+    clearInterval(vidTick);
+    if (p) {
+      vidDeadline = Date.now() + p.left * 1000;
+      $('vidKeepTitle').textContent = 'Keep ' + (RES_LABEL[p.to] || p.to) + '?';
+      const tick = () => {
+        const left = Math.max(0, Math.round((vidDeadline - Date.now()) / 1000));
+        $('vidKeepLeft').textContent = 'Check the TV shows the slideshow properly. Going back to ' +
+          (RES_LABEL[p.from] || p.from) + ' in ' + left + ' s unless you keep it.';
+      };
+      tick(); vidTick = setInterval(tick, 1000);
+    }
+  }
+  async function videoCmd(msg, what) {
+    vidBusy = true;
+    try {
+      const r = await request(msg);
+      vidBusy = false;                                // (the reply is the Pi's latest — show it)
+      if (r.ok) { drawVideo(r.video); if (what) say(what); }
+      else say('Could not change it: ' + (r.msg || r.error), true);
+    } catch (e) { say('Connection lost', true); }
+    finally { vidBusy = false; }
+  }
+  $('vidRes').onchange = () => videoCmd({ cmd: 'videoSet', video: { res: $('vidRes').value } });   // (the Keep box explains)
+  $('vidGpu').onchange = () => videoCmd({ cmd: 'videoSet', video: { gpu: $('vidGpu').value } },
+    '✓ Memory limit set — the screen restarts');
+  $('vidTv').onchange = () => videoCmd({ cmd: 'videoSet', video: { tv: $('vidTv').checked } },
+    $('vidTv').checked ? '✓ The TV follows the sleep schedule' : '✓ The TV is left alone');
+  $('vidKeepYes').onclick = () => videoCmd({ cmd: 'videoKeep', keep: true }, '✓ Resolution kept');
+  $('vidKeepNo').onclick = () => videoCmd({ cmd: 'videoKeep', keep: false }, 'Going back to the previous resolution');
+
   function showState(r) {
     state = r;
+    drawVideo(r.video);
     showUpdate(r.update || null);
     const nr = $('notRunning');
     // Page and PowerPoint there but the screen not answering for a while → it's frozen: offer a restart
@@ -766,6 +852,7 @@
 
     // Settings: don't overwrite something being typed, or a change that hasn't been sent yet
     if (r.settings && !editing() && !Object.keys(pending).length) { cfg = JSON.parse(JSON.stringify(r.settings)); fillSettings(); }
+    $('vidPage').hidden = !cfg;
   }
 
   // Which Bluetooth the slideshow is broadcasting from: a USB dongle (used first) or the Pi's built-in one
@@ -802,6 +889,9 @@
     $('newsScaleVal').textContent = (cfg.newsScale || 100) + '%';
     if (!cfg.newsScale) $('newsScale').value = 100;
     $('newsWindowRow').hidden = cfg.newsMode === 'latest';
+    if (!cfg.slideFade) $('slideFade').value = 'fade';
+    $('edgeMargin').value = cfg.edgeMargin || 0;
+    $('edgeMarginVal').textContent = cfg.edgeMargin ? cfg.edgeMargin + '%' : 'Off';
     renderNotes();
   }
 
@@ -828,7 +918,7 @@
     const read = () => el.type === 'checkbox' ? el.checked : (el.tagName === 'SELECT' || el.type === 'time') ? el.value : Number(el.value);
     if (el.type === 'range') {
       el.addEventListener('input', () => {
-        $(el.id + 'Val').textContent = el.value + (key === 'volume' ? '' : '%');
+        $(el.id + 'Val').textContent = key === 'edgeMargin' && +el.value === 0 ? 'Off' : el.value + (key === 'volume' ? '' : '%');
         change(key, read());
       });
     } else el.addEventListener('change', () => { if (el.type !== 'time' || el.value) change(key, read()); if (key === 'newsMode') $('newsWindowRow').hidden = el.value === 'latest'; });
