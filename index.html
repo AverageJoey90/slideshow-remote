@@ -313,11 +313,14 @@
     </div>
     <div class="field"><label for="vidGpu">Graphics memory limit</label>
       <select id="vidGpu"><option value="normal">Normal</option><option value="low">Low (if the screen freezes) — restarts the screen</option></select></div>
+    <div class="field"><label for="vidDraw">Drawing the slides</label>
+      <select id="vidDraw"><option value="chip">Graphics chip</option><option value="processor">Processor (smoother news banner?) — restarts the screen</option></select></div>
+    <div class="sub" style="margin:-4px 0 10px">Processor: the slides are drawn in the background, so the banner shouldn't pause at each slide change. A little more work for the processor.</div>
     <div class="row"><label for="vidTv">Turn the TV off and on with the sleep schedule</label><label class="switch"><input type="checkbox" id="vidTv"><span></span></label></div>
     <div class="sub" style="margin-top:2px">On waking it also switches the TV to the slideshow (HDMI-CEC — most TVs; LG calls it SimpLink).</div>
     <div class="admin-warn">
       <b>⚠ Administrator tool</b>
-      Resolution and memory limit restart the slideshow screen. 720p is recommended for a Pi 3 — 1080p uses about
+      Resolution, memory limit and drawing restart the slideshow screen. 720p is recommended for a Pi 3 — 1080p uses about
       twice the graphics memory (the cause of screen freezes) and runs hotter.
     </div>
   </div>
@@ -757,7 +760,7 @@
     $('videoCard').hidden = !v;
     vid = v || null;
     if (!v) { $('vidKeepBar').classList.remove('show'); return; }
-    if (!vidBusy) { $('vidRes').value = v.res; $('vidGpu').value = v.gpu; }
+    if (!vidBusy) { $('vidRes').value = v.res; $('vidGpu').value = v.gpu; $('vidDraw').value = v.draw || 'chip'; }
     if (!vidBusy) $('vidTv').checked = !!v.tv;
     $('vidPage').hidden = !cfg;                       // (slide change / margin need the slideshow running)
     const p = v.pending;
@@ -787,6 +790,8 @@
   $('vidRes').onchange = () => videoCmd({ cmd: 'videoSet', video: { res: $('vidRes').value } });   // (the Keep box explains)
   $('vidGpu').onchange = () => videoCmd({ cmd: 'videoSet', video: { gpu: $('vidGpu').value } },
     '✓ Memory limit set — the screen restarts');
+  $('vidDraw').onchange = () => videoCmd({ cmd: 'videoSet', video: { draw: $('vidDraw').value } },
+    $('vidDraw').value === 'processor' ? '✓ The processor draws the slides now — the screen restarts' : '✓ The graphics chip draws the slides again — the screen restarts');
   $('vidTv').onchange = () => videoCmd({ cmd: 'videoSet', video: { tv: $('vidTv').checked } },
     $('vidTv').checked ? '✓ The TV follows the sleep schedule' : '✓ The TV is left alone');
   $('vidKeepYes').onclick = () => videoCmd({ cmd: 'videoKeep', keep: true }, '✓ Resolution kept');
