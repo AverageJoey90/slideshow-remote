@@ -391,7 +391,7 @@
   </div>
 
   <div class="card always" id="wifiCard">
-    <h2>Wi-Fi <span class="fold-badge" id="wifiBadge"></span></h2>
+    <h2>Wi-Fi <span class="fold-badge" id="wifiBadge"></span><span class="fold-badge" id="hotspotBadge"></span></h2>
     <div id="wifiStatus"><div class="empty">Checking…</div></div>
     <div class="field" style="margin-top:10px"><label for="wifiAdapter">Wi-Fi adapter to use</label>
       <select id="wifiAdapter"><option value="auto">Automatic (USB adapter if plugged in, else built-in)</option>
@@ -943,8 +943,8 @@
     showOnline(r.online || null);
     showRemember(r.remember || null);
     if (typeof r.logProblems === 'number')
-      badge('logBadge', r.logProblems ? r.logProblems + (r.logProblems === 1 ? ' problem' : ' problems') + ' (24 h)' : 'No problems (24 h)');
-    $('logBadge').classList.toggle('bad', !!r.logProblems);
+      badge('logBadge', r.logProblems ? r.logProblems + (r.logProblems === 1 ? ' problem' : ' problems') + ' (24 h)' : 'No problems (24 h)',
+        r.logProblems ? 'bad' : '');
     const nr = $('notRunning');
     // Page and PowerPoint there but the screen not answering for a while → it's frozen: offer a restart
     const stuck = !r.running && r.page && r.pptx;
@@ -1049,11 +1049,11 @@
   function cfgBadges() {
     if (!cfg) return;
     badge('slidesBadge', (cfg.seconds || '') + ' s each');
-    badge('newsBadge', !cfg.news ? 'Off' : cfg.newsMode === 'latest' ? 'Latest story' : 'Breaking only');
+    badge('newsBadge', !cfg.news ? 'Turned Off' : cfg.newsMode === 'latest' ? 'Latest story' : 'Breaking only', cfg.news ? 'good' : '');
   }
   function sleepBadge() {
     if (!cfg) return;
-    badge('sleepBadge', cfg.sleepOn ? (cfg.sleepFrom || '') + '–' + (cfg.sleepTo || '') + (cfg.sleepWeekend ? ' + weekends' : '') : 'Off');
+    badge('sleepBadge', cfg.sleepOn ? (cfg.sleepFrom || '') + '–' + (cfg.sleepTo || '') + (cfg.sleepWeekend ? ' + weekends' : '') : 'Turned Off', cfg.sleepOn ? 'good' : '');
   }
 
   // ---------- changing things ----------
@@ -1530,7 +1530,11 @@
     h.addEventListener('click', toggle);
     h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   });
-  function badge(id, text, isNew) { const b = $(id); b.textContent = text || ''; b.classList.toggle('new', !!isNew); }
+  // kind: true / 'good' = green, 'bad' = red, otherwise grey
+  function badge(id, text, kind) {
+    const b = $(id); b.textContent = text || '';
+    b.classList.toggle('new', kind === true || kind === 'good'); b.classList.toggle('bad', kind === 'bad');
+  }
   function openFold(el) { const c = el.closest('.card.fold'); if (c && !c.classList.contains('open')) c.querySelector(':scope > h2').click(); }
 
   // ---------- Remembered phones (skip the log-in) ----------
@@ -1684,7 +1688,9 @@
 
   function showWifi(w) {
     wifi = w;
-    badge('wifiBadge', !w.hasWifi ? 'No Wi-Fi' : w.state === 'connected' ? (w.ssid || 'Connected') : w.state === 'connecting' ? 'Connecting…' : 'Not connected');
+    badge('wifiBadge', w.hasWifi && w.state === 'connected' ? (w.ssid || 'Connected') : w.hasWifi && w.state === 'connecting' ? 'Connecting…' : 'No WIFI',
+      w.hasWifi && w.state === 'connected' ? 'good' : w.hasWifi && w.state === 'connecting' ? '' : 'bad');
+    badge('hotspotBadge', w.hotspot && w.hotspot.active ? 'Hotspot On' : '', 'good');
     const state = !w.hasWifi ? ['No Wi-Fi on this Pi', 'bad'] : w.state === 'connected' ? [`Connected to “${esc(w.ssid)}” ${bars(w.signal)}`, 'good']
       : w.state === 'connecting' ? ['Connecting…', ''] : w.state === 'unavailable' ? ['Switched off', 'bad'] : ['Not connected', 'bad'];
     if (document.activeElement !== $('wifiAdapter')) $('wifiAdapter').value = w.choice || 'auto';
