@@ -100,6 +100,14 @@
   #vidKeepBar .sub { margin: 2px 0 10px; }
   #vidKeepBar .two { display: flex; gap: 8px; }
   #vidKeepBar .two button { flex: 1; }
+  #onlineBox { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  #onlineBox .on-line { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  #onlineBox .on-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: rgba(76,157,255,.15); color: var(--acc); }
+  #onlineBox .on-ic.new { background: rgba(76,217,138,.18); color: var(--ok); }
+  #onlineBox .on-ic.bad { background: rgba(255,107,107,.15); color: var(--bad); }
+  #onlineBox b { display: block; font-size: 15px; }
+  #onlineKeyBox { margin-top: 10px; }
   .admin-warn { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(245,166,35,.12);
     border: 1px solid rgba(245,166,35,.55); color: #ffd28a; font-size: 14px; line-height: 1.45; }
   .admin-warn b { display: block; color: #ffb840; font-size: 15px; margin-bottom: 4px; letter-spacing: .02em; }
@@ -338,10 +346,26 @@
     <div class="sub" id="updText" style="margin-top:6px"></div>
     <button class="ghost" id="updOther" type="button" hidden style="width:100%;margin-top:6px;font-size:14px">Upload a different update file</button>
     <input type="file" id="updInput" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+    <!-- Online: the Pi fetches the newest update from the private GitHub repository -->
+    <div id="onlineBox" hidden>
+      <div class="on-line"><span class="on-ic" id="onlineIc" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>
+        <div><b id="onlineTitle">Online updates</b><div class="sub" id="onlineText"></div></div></div>
+      <button class="big" id="onlineGet" type="button" hidden>Download update</button>
+      <button class="ghost" id="onlineCheck" type="button" style="width:100%;margin-top:6px">Check for updates online</button>
+      <button class="ghost" id="onlineKeyShow" type="button" style="width:100%;margin-top:6px;font-size:14px">Set up online updates</button>
+      <div id="onlineKeyBox" hidden>
+        <div class="field"><label for="onlineKey">The Pi's GitHub key (read-only, for the slideshow-updates repository)</label>
+          <input type="password" id="onlineKey" autocomplete="off" spellcheck="false" placeholder="github_pat_…" style="width:100%"></div>
+        <div class="two" style="display:flex;gap:8px"><button class="big" id="onlineKeySave" type="button" style="flex:1">Save key</button>
+          <button class="ghost big" id="onlineKeyForget" type="button" style="flex:1" hidden>Remove key</button></div>
+        <div class="sub" style="margin-top:6px">The key is kept on the Pi where only the system can read it, and is never shown again.</div>
+      </div>
+    </div>
     <div class="admin-warn">
       <b>⚠ Administrator tool</b>
       Only for the person who looks after the slideshow. Installing an update stops the slideshow for a few
-      minutes and restarts the Pi. Use the pi-slideshow .zip you were given — only newer versions are accepted.
+      minutes and restarts the Pi. Use the pi-slideshow .zip you were given, or download it online — only newer
+      versions are accepted.
     </div>
   </div>
 
@@ -801,6 +825,7 @@
     state = r;
     drawVideo(r.video);
     showUpdate(r.update || null);
+    showOnline(r.online || null);
     const nr = $('notRunning');
     // Page and PowerPoint there but the screen not answering for a while → it's frozen: offer a restart
     const stuck = !r.running && r.page && r.pptx;
@@ -1356,6 +1381,73 @@
     }
     if (u.error) { t.textContent = '⚠ ' + u.error; t.style.color = '#ff8a8a'; }
   }
+  // ---------- Online updates (the Pi downloads from the private GitHub repository) ----------
+  let online = null, onlineAsked = false, onlineWasBusy = null;
+  function showOnline(o) {
+    online = o;
+    $('onlineBox').hidden = !o;
+    if (!o) return;
+    if (o.configured && !onlineAsked) { onlineAsked = true; request({ cmd: 'onlineCheck' }).catch(() => {}); }   // (once when the remote opens)
+    const i = o.info, ic = $('onlineIc');
+    ic.className = 'on-ic';
+    $('onlineGet').hidden = true;
+    $('onlineCheck').hidden = !o.configured;
+    $('onlineCheck').disabled = !!o.busy || !linkUp();
+    $('onlineKeyShow').textContent = o.configured ? 'Change the Pi\'s GitHub key (' + o.key + ')' : 'Set up online updates';
+    $('onlineKeyForget').hidden = !o.configured;
+    if (!o.configured) {
+      $('onlineTitle').textContent = 'Online updates';
+      $('onlineText').textContent = 'Not set up — add the Pi\'s GitHub key to download updates straight onto the Pi.';
+    } else if (o.busy) {
+      $('onlineTitle').textContent = o.busy === 'downloading' ? 'Downloading the update…' : 'Checking GitHub…';
+      $('onlineText').textContent = o.busy === 'downloading' ? 'The Pi is downloading and checking it — a few seconds.' : '';
+    } else if (o.error) {
+      ic.className = 'on-ic bad';
+      $('onlineTitle').textContent = 'Online updates';
+      $('onlineText').textContent = '⚠ ' + o.error;
+    } else if (i && i.staged) {
+      ic.className = 'on-ic new';
+      $('onlineTitle').textContent = i.version + ' downloaded';
+      $('onlineText').textContent = 'Press Install Update above when you\'re ready.';
+    } else if (i && i.newer) {
+      ic.className = 'on-ic new';
+      $('onlineTitle').textContent = 'Update available: ' + i.version;
+      $('onlineText').textContent = 'You have ' + (i.have || 'an older version') + '.' + (i.notes ? ' ' + i.notes : '');
+      $('onlineGet').hidden = false; $('onlineGet').disabled = !linkUp() || !!(upd && upd.installing);
+      $('onlineGet').textContent = 'Download update ' + i.version;
+    } else if (i) {
+      $('onlineTitle').textContent = 'Up to date';
+      $('onlineText').textContent = 'This Pi has ' + (i.have || i.version) + ' — the newest on GitHub. Checked ' +
+        new Date(o.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.';
+    } else {
+      $('onlineTitle').textContent = 'Online updates';
+      $('onlineText').textContent = 'Ready — tap Check for updates online.';
+    }
+    if (onlineWasBusy === 'downloading' && !o.busy) say(o.error ? 'Download failed: ' + o.error : '✓ ' + (o.done || 'Update downloaded') , !!o.error);
+    onlineWasBusy = o.busy;
+  }
+  async function onlineCmd(msg) {
+    try {
+      const r = await request(msg);
+      if (r.ok) { showOnline(r.online); return true; }
+      say(r.msg || r.error, true);
+    } catch (e) { say('Connection lost', true); }
+    return false;
+  }
+  $('onlineCheck').onclick = () => onlineCmd({ cmd: 'onlineCheck', force: true });
+  $('onlineGet').onclick = () => onlineCmd({ cmd: 'onlineDownload' });
+  $('onlineKeyShow').onclick = () => { $('onlineKeyBox').hidden = !$('onlineKeyBox').hidden; if (!$('onlineKeyBox').hidden) $('onlineKey').focus(); };
+  $('onlineKeySave').onclick = async () => {
+    const token = $('onlineKey').value.trim();
+    if (!token) { say('Paste the key first', true); return; }
+    if (await onlineCmd({ cmd: 'onlineKey', token })) {
+      $('onlineKey').value = ''; $('onlineKeyBox').hidden = true; say('✓ Key saved — checking GitHub');
+    }
+  };
+  $('onlineKeyForget').onclick = async () => {
+    if (await onlineCmd({ cmd: 'onlineForget' })) { $('onlineKeyBox').hidden = true; say('Key removed from the Pi'); }
+  };
+
   function updUploaded(u) {
     showUpdate(u);
     say('✓ Update ' + (u.version || '') + ' uploaded — press Install Update when you\'re ready');
