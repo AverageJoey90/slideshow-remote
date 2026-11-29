@@ -624,6 +624,7 @@
 
   function started(r) {
     view('vMain');
+    lastTag = null;                       // (fresh log-in: the next check gets everything)
     showState(r);
     loadFiles();
     loadWifi();
@@ -631,12 +632,21 @@
     pollT = setInterval(refresh, 3000);
   }
 
+  // The regular check (every 3 s). Never more than one at a time — over a slow Bluetooth link they used to
+  // queue up, so button presses had to wait behind them. The settings only come when they've changed.
+  let refreshing = false, lastTag = null, lastSettings = null;
   async function refresh() {
-    if (!linkUp() || document.hidden || uploading) return;
+    if (!linkUp() || document.hidden || uploading || refreshing) return;
+    refreshing = true;
     try {
-      const r = await request({ cmd: 'get' });
-      if (r.ok) showState(r); else if (r.error === 'login') reLogin();
+      const r = await request(lastTag ? { cmd: 'get', have: lastTag } : { cmd: 'get' });
+      if (r.ok) {
+        if (r.settingsSame) r.settings = lastSettings;          // (unchanged — use the copy we have)
+        else { lastSettings = r.settings || null; lastTag = r.settingsTag || null; }
+        showState(r);
+      } else if (r.error === 'login') reLogin();
     } catch (e) { /* Bluetooth: handled by the disconnect event · Wi-Fi: shown by wifiLink(), retried on the next check */ }
+    finally { refreshing = false; }
   }
 
   // Only one log-in at a time: after a reconnect several requests can all ask for one together, and each
