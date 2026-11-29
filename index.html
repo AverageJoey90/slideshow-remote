@@ -31,7 +31,7 @@
   .card.fold > .fold-body { display: none; padding-top: 14px; }
   .card.fold.open > .fold-body { display: block; }
   .fold-badge { font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--dim);
-    background: rgba(255,255,255,.07); border-radius: 999px; padding: 2px 9px; }
+    background: rgba(255,255,255,.07); border-radius: 999px; padding: 2px 9px; white-space: nowrap; flex: none; }
   .fold-badge:empty { display: none; }
   .fold-badge.new { background: rgba(76,217,138,.18); color: var(--ok); }
   button { font: inherit; border: 0; border-radius: 12px; padding: 12px 16px; background: var(--acc); color: #fff; font-weight: 600; cursor: pointer; }
@@ -230,14 +230,14 @@
   </div>
 
   <div class="card">
-    <h2>Smooth Radio</h2>
+    <h2>Smooth Radio <span class="fold-badge" id="radioBadge"></span></h2>
     <div class="row"><label for="radioOn">Radio playing</label><label class="switch"><input type="checkbox" id="radioOn"><span></span></label></div>
     <div class="row"><label for="volume">Volume</label><input type="range" id="volume" min="0" max="100" step="1" data-key="volume"><span class="val" id="volumeVal"></span></div>
     <div class="row"><label for="autoRadio">Start radio automatically</label><label class="switch"><input type="checkbox" id="autoRadio" data-key="autoRadio"><span></span></label></div>
   </div>
 
   <div class="card">
-    <h2>Slides</h2>
+    <h2>Slides <span class="fold-badge" id="slidesBadge"></span></h2>
     <div class="row"><label for="seconds">Seconds per slide</label><input type="number" id="seconds" min="1" max="3600" data-key="seconds"></div>
     <div class="row"><label for="loop">Loop back to first slide</label><label class="switch"><input type="checkbox" id="loop" data-key="loop"><span></span></label></div>
     <div class="row"><label for="progress">Progress bar</label><label class="switch"><input type="checkbox" id="progress" data-key="progress"><span></span></label></div>
@@ -264,7 +264,7 @@
   </div>
 
   <div class="card">
-    <h2>News banner</h2>
+    <h2>News banner <span class="fold-badge" id="newsBadge"></span></h2>
     <div class="row"><label for="news">Show BBC News banner</label><label class="switch"><input type="checkbox" id="news" data-key="news"><span></span></label></div>
     <div class="field" style="margin-top:6px"><label for="newsMode">What to show</label>
       <select id="newsMode" data-key="newsMode"><option value="breaking">Breaking news only (new top story)</option><option value="latest">The latest BBC story, all the time</option></select></div>
@@ -287,7 +287,7 @@
   </div>
 
   <div class="card always" id="filesCard">
-    <h2>PowerPoints saved on the slideshow</h2>
+    <h2>PowerPoints saved on the slideshow <span class="fold-badge" id="filesBadge"></span></h2>
     <div id="fileList"><div class="empty">Loading…</div></div>
     <div class="filebtns">
       <button class="ghost danger" id="delBtn" type="button" disabled>Delete selected</button>
@@ -390,7 +390,7 @@
   </div>
 
   <div class="card always" id="wifiCard">
-    <h2>Wi-Fi</h2>
+    <h2>Wi-Fi <span class="fold-badge" id="wifiBadge"></span></h2>
     <div id="wifiStatus"><div class="empty">Checking…</div></div>
     <div class="field" style="margin-top:10px"><label for="wifiAdapter">Wi-Fi adapter to use</label>
       <select id="wifiAdapter"><option value="auto">Automatic (USB adapter if plugged in, else built-in)</option>
@@ -988,6 +988,7 @@
       if (warn) $('sleepText').textContent += ' ⚠ ' + warn;
     }
     $('radioOn').checked = !!r.radio;
+    badge('radioBadge', r.radio ? 'Playing' : 'Off', !!r.radio);
 
     const left = r.pairing || 0;
     $('pairText').textContent = left ? `Pairing is open for ${Math.floor(left / 60)}:${pad(left % 60)}.` :
@@ -1039,6 +1040,12 @@
     $('edgeMarginVal').textContent = cfg.edgeMargin ? cfg.edgeMargin + '%' : 'Off';
     renderNotes();
     sleepBadge();
+    cfgBadges();
+  }
+  function cfgBadges() {
+    if (!cfg) return;
+    badge('slidesBadge', (cfg.seconds || '') + ' s each');
+    badge('newsBadge', !cfg.news ? 'Off' : cfg.newsMode === 'latest' ? 'Latest story' : 'Breaking only');
   }
   function sleepBadge() {
     if (!cfg) return;
@@ -1050,6 +1057,7 @@
     if (!cfg) return;
     cfg[key] = value;
     if (/^sleep(On|From|To|Weekend)$/.test(key)) sleepBadge();
+    if (/^(seconds|news|newsMode)$/.test(key)) cfgBadges();
     pending[key] = value;
     clearTimeout(sendT);
     sendT = setTimeout(flush, 600);
@@ -1139,6 +1147,7 @@
 
   function renderFiles(r) {
     files = r.files || [];
+    badge('filesBadge', files.length + (files.length === 1 ? ' file' : ' files'));
     const list = $('fileList');
     if (!files.length) list.innerHTML = '<div class="empty">No PowerPoints saved on the slideshow yet — upload one below, or plug in a USB stick with one on it.</div>';
     else list.innerHTML = files.map((f, i) => `<div class="file">
@@ -1368,6 +1377,7 @@
       } catch (e) { say('Connection lost', true); return; }
       finally { $('fastBtn').disabled = false; }
     }
+    openFold($('hsBox'));
     $('hsBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   $('upCancel').onclick = () => { if (uploading) { uploading.cancel = true; $('upText').textContent = 'Cancelling…'; } };
@@ -1505,6 +1515,7 @@
     if (u.error) { t.textContent = '⚠ ' + u.error; t.style.color = '#ff8a8a'; }
   }
   // ---------- Sections that open when tapped ----------
+  document.querySelectorAll('#vMain > .card').forEach(c => { if (c.querySelector(':scope > h2')) c.classList.add('fold'); });
   document.querySelectorAll('.card.fold').forEach(card => {
     const h = card.querySelector(':scope > h2'), body = document.createElement('div');
     body.className = 'fold-body';
@@ -1516,6 +1527,7 @@
     h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   });
   function badge(id, text, isNew) { const b = $(id); b.textContent = text || ''; b.classList.toggle('new', !!isNew); }
+  function openFold(el) { const c = el.closest('.card.fold'); if (c && !c.classList.contains('open')) c.querySelector(':scope > h2').click(); }
 
   // ---------- Remembered phones (skip the log-in) ----------
   function showRemember(m) {
@@ -1667,6 +1679,7 @@
 
   function showWifi(w) {
     wifi = w;
+    badge('wifiBadge', !w.hasWifi ? 'No Wi-Fi' : w.state === 'connected' ? (w.ssid || 'Connected') : w.state === 'connecting' ? 'Connecting…' : 'Not connected');
     const state = !w.hasWifi ? ['No Wi-Fi on this Pi', 'bad'] : w.state === 'connected' ? [`Connected to “${esc(w.ssid)}” ${bars(w.signal)}`, 'good']
       : w.state === 'connecting' ? ['Connecting…', ''] : w.state === 'unavailable' ? ['Switched off', 'bad'] : ['Not connected', 'bad'];
     if (document.activeElement !== $('wifiAdapter')) $('wifiAdapter').value = w.choice || 'auto';
