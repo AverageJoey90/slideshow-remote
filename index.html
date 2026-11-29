@@ -273,8 +273,8 @@
     <button class="ghost" id="testBanner" type="button" style="width:100%;margin-top:8px">Test banner (30 seconds)</button>
   </div>
 
-  <div class="card">
-    <h2>Sleep schedule</h2>
+  <div class="card fold" id="sleepCard">
+    <h2>Sleep schedule <span class="fold-badge" id="sleepBadge"></span></h2>
     <div class="row"><label for="sleepOn">Go to sleep overnight</label><label class="switch"><input type="checkbox" id="sleepOn" data-key="sleepOn"><span></span></label></div>
     <div class="tour"><span>From</span><input type="time" id="sleepFrom" data-key="sleepFrom"> to <input type="time" id="sleepTo" data-key="sleepTo"></div>
     <div class="row"><label for="sleepWeekend">Sleep all day Saturday and Sunday</label><label class="switch"><input type="checkbox" id="sleepWeekend" data-key="sleepWeekend"><span></span></label></div>
@@ -1038,12 +1038,18 @@
     $('edgeMargin').value = cfg.edgeMargin || 0;
     $('edgeMarginVal').textContent = cfg.edgeMargin ? cfg.edgeMargin + '%' : 'Off';
     renderNotes();
+    sleepBadge();
+  }
+  function sleepBadge() {
+    if (!cfg) return;
+    badge('sleepBadge', cfg.sleepOn ? (cfg.sleepFrom || '') + '–' + (cfg.sleepTo || '') + (cfg.sleepWeekend ? ' + weekends' : '') : 'Off');
   }
 
   // ---------- changing things ----------
   function change(key, value) {
     if (!cfg) return;
     cfg[key] = value;
+    if (/^sleep(On|From|To|Weekend)$/.test(key)) sleepBadge();
     pending[key] = value;
     clearTimeout(sendT);
     sendT = setTimeout(flush, 600);
