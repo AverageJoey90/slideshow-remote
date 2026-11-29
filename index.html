@@ -34,6 +34,7 @@
     background: rgba(255,255,255,.07); border-radius: 999px; padding: 2px 9px; white-space: nowrap; flex: none; }
   .fold-badge:empty { display: none; }
   .fold-badge.new { background: rgba(76,217,138,.18); color: var(--ok); }
+  .fold-badge.bad { background: rgba(255,107,107,.16); color: var(--bad); }
   button { font: inherit; border: 0; border-radius: 12px; padding: 12px 16px; background: var(--acc); color: #fff; font-weight: 600; cursor: pointer; }
   button.ghost { background: #26314a; color: var(--text); }
   button:disabled { opacity: .45; }
@@ -458,7 +459,7 @@
   </div>
 
   <div class="card always">
-    <h2>Log</h2>
+    <h2>Log <span class="fold-badge" id="logBadge"></span></h2>
     <div class="sub">Everything the slideshow, USB stick, Bluetooth and Wi-Fi have done, newest first, with problems highlighted.</div>
     <button class="ghost" id="logBtn" type="button" style="width:100%;margin-top:10px">View log</button>
   </div>
@@ -941,6 +942,9 @@
     showUpdate(r.update || null);
     showOnline(r.online || null);
     showRemember(r.remember || null);
+    if (typeof r.logProblems === 'number')
+      badge('logBadge', r.logProblems ? r.logProblems + (r.logProblems === 1 ? ' problem' : ' problems') + ' (24 h)' : 'No problems (24 h)');
+    $('logBadge').classList.toggle('bad', !!r.logProblems);
     const nr = $('notRunning');
     // Page and PowerPoint there but the screen not answering for a while → it's frozen: offer a restart
     const stuck = !r.running && r.page && r.pptx;
@@ -1086,7 +1090,7 @@
   function renderNotes() {
     const list = $('noteList'); list.innerHTML = '';
     const nn = (cfg.notes || []).length;
-    badge('notesBadge', nn ? nn + (nn === 1 ? ' note' : ' notes') : '');
+    badge('notesBadge', nn ? nn + (nn === 1 ? ' note' : ' notes') : 'No notes');
     (cfg.notes || []).forEach((n, i) => {
       const box = document.createElement('div');
       box.className = 'note';
@@ -1554,8 +1558,9 @@
     if (upd && upd.installing) badge('updBadge', 'Installing…', true);
     else if (upd && upd.ready) badge('updBadge', 'Ready to install', true);
     else if (online && online.busy === 'downloading') badge('updBadge', 'Downloading…', true);
-    else if (online && online.info && online.info.newer && !online.info.staged) badge('updBadge', 'Update available', true);
-    else badge('updBadge', '');
+    else if (online && online.info && online.info.newer && !online.info.staged) badge('updBadge', 'Available', true);
+    else if (online && online.info && !online.error) badge('updBadge', 'Up to date');
+    else badge('updBadge', '');                          // (online updates not set up, or GitHub couldn't be checked)
   }
   function showOnline(o) {
     online = o; updBadge();
