@@ -21,6 +21,19 @@
   body.lost #vMain { opacity: .5; transition: opacity .3s; }   /* the details shown are out of date until it reconnects */
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
   .card h2 { font-size: 15px; margin: 0 0 12px; color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  /* Sections that open when tapped (closed each time the remote opens) */
+  .card.fold > h2 { display: flex; align-items: center; gap: 8px; cursor: pointer; margin: -16px; padding: 16px; user-select: none;
+    -webkit-tap-highlight-color: transparent; }
+  .card.fold > h2::after { content: ''; margin-left: auto; flex: none; width: 9px; height: 9px; border: solid var(--dim);
+    border-width: 0 2.5px 2.5px 0; transform: translateY(-3px) rotate(45deg); transition: transform .2s; }
+  .card.fold.open > h2 { margin-bottom: 0; }
+  .card.fold.open > h2::after { transform: translateY(2px) rotate(-135deg); }
+  .card.fold > .fold-body { display: none; padding-top: 14px; }
+  .card.fold.open > .fold-body { display: block; }
+  .fold-badge { font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--dim);
+    background: rgba(255,255,255,.07); border-radius: 999px; padding: 2px 9px; }
+  .fold-badge:empty { display: none; }
+  .fold-badge.new { background: rgba(76,217,138,.18); color: var(--ok); }
   button { font: inherit; border: 0; border-radius: 12px; padding: 12px 16px; background: var(--acc); color: #fff; font-weight: 600; cursor: pointer; }
   button.ghost { background: #26314a; color: var(--text); }
   button:disabled { opacity: .45; }
@@ -157,6 +170,9 @@
   .field select { width: 100%; }
   .tour { display: flex; align-items: center; gap: 8px; padding: 6px 0; } .tour span:first-child { width: 52px; flex: none; color: var(--dim); }
   .tour input[type=time] { flex: 1; min-width: 0; width: auto; }
+  #pwAsk { position: fixed; inset: 0; z-index: 120; background: rgba(5,8,14,.75); display: flex; align-items: center; padding: 20px; }
+  #pwAsk[hidden] { display: none; }
+  #pwAsk .card { width: 100%; max-width: 420px; margin: 0 auto; }
   details.more { margin: 4px 0 10px; } details.more summary { color: var(--acc); cursor: pointer; padding: 6px 0; font-size: 15px; }
   #hsBox { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
   #hsInfo .kv b { letter-spacing: .04em; }
@@ -192,7 +208,7 @@
     <h2>Log in</h2>
     <div class="field"><label for="user">User name</label><input type="text" id="user" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
     <div class="field"><label for="pass">Password</label><input type="password" id="pass" autocomplete="current-password"></div>
-    <div class="row"><label for="remember">Remember the password on this phone</label><label class="switch"><input type="checkbox" id="remember"><span></span></label></div>
+    <div class="row"><label for="remember">Remember this phone<small class="sub" style="display:block">No log-in next time (over Bluetooth your phone pairs with the slideshow once)</small></label><label class="switch"><input type="checkbox" id="remember"><span></span></label></div>
     <button class="big" id="loginBtn" type="button" style="margin-top:10px">Log in</button>
   </div>
 </section>
@@ -228,7 +244,7 @@
   </div>
 
   <div class="card">
-    <h2>Clock &amp; notes</h2>
+    <h2>Clock, weather &amp; sizes</h2>
     <div class="row"><label for="clock">Show clock</label><label class="switch"><input type="checkbox" id="clock" data-key="clock"><span></span></label></div>
     <div class="row"><label for="clockScale">Clock size</label><input type="range" id="clockScale" min="50" max="250" step="5" data-key="clockScale"><span class="val" id="clockScaleVal"></span></div>
     <div class="row"><label for="weather">Show weather (Bristol)</label><label class="switch"><input type="checkbox" id="weather" data-key="weather"><span></span></label></div>
@@ -236,6 +252,10 @@
     <div class="row"><label for="noteScale">Note size</label><input type="range" id="noteScale" min="50" max="250" step="5" data-key="noteScale"><span class="val" id="noteScaleVal"></span></div>
     <div class="row"><label for="qrScale">QR code size</label><input type="range" id="qrScale" min="50" max="250" step="5" data-key="qrScale"><span class="val" id="qrScaleVal"></span></div>
     <div class="row"><label for="countdownScale">Countdown size</label><input type="range" id="countdownScale" min="50" max="250" step="5" data-key="countdownScale"><span class="val" id="countdownScaleVal"></span></div>
+  </div>
+
+  <div class="card fold" id="notesCard">
+    <h2>Notes <span class="fold-badge" id="notesBadge"></span></h2>
     <div class="row"><label for="noteLead">Show notes this many minutes before</label><input type="number" id="noteLead" min="1" max="1440" data-key="noteLead"></div>
     <div class="row"><label for="noteAfter">Keep notes showing this many minutes after</label><input type="number" id="noteAfter" min="0" max="240" data-key="noteAfter"></div>
     <div id="noteList" style="margin-top:10px"></div>
@@ -301,8 +321,8 @@
       phone unlocked until it finishes. Shrink big files first (PowerPoint: File → Compress Pictures).</span></div>
   </div>
 
-  <div class="card always" id="videoCard" hidden>
-    <h2>Video</h2>
+  <div class="card always fold" id="videoCard" hidden>
+    <h2>Video <span class="fold-badge" id="videoBadge"></span></h2>
     <div class="field"><label for="vidRes">Resolution</label>
       <select id="vidRes">
         <option value="720">720p (1280×720) — recommended</option>
@@ -339,8 +359,8 @@
     <div class="two"><button class="big" id="vidKeepYes" type="button">Keep</button><button class="ghost big" id="vidKeepNo" type="button">Go back</button></div>
   </div>
 
-  <div class="card always" id="updCard">
-    <h2>Software update</h2>
+  <div class="card always fold" id="updCard">
+    <h2>Software update <span class="fold-badge" id="updBadge"></span></h2>
     <!-- Software update: "Upload Update File" → (uploaded) → "Install Update" → installs and restarts the Pi -->
     <button class="ghost big" id="updBtn" type="button" disabled>Upload Update File</button>
     <div class="sub" id="updText" style="margin-top:6px"></div>
@@ -428,6 +448,13 @@
     <div class="hint">While pairing is open, pair with <b id="btName">Slideshow</b> in your phone's or laptop's Bluetooth settings, and check the number on the screen matches.
       Then share/send the PowerPoint to it by Bluetooth. It's saved on the slideshow and starts playing.
       (iPhones can't send files to non-Apple devices.)</div>
+    <div id="remBox" hidden style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+      <div class="sub" id="remText"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="ghost" id="remMe" type="button" style="flex:1">Remember this phone</button>
+        <button class="ghost" id="remForget" type="button" style="flex:1" hidden>Forget remembered phones</button>
+      </div>
+    </div>
   </div>
 
   <div class="card always">
@@ -438,6 +465,16 @@
 
   <button class="ghost big" id="disconnectBtn" type="button">Disconnect</button>
 </section>
+
+<div id="pwAsk" hidden role="dialog" aria-label="Password">
+  <div class="card">
+    <h2>Remote password</h2>
+    <div class="sub" style="margin-bottom:10px">This phone signed in without a password. Type it once so this can be sent securely.</div>
+    <div class="field"><input type="password" id="pwAskPass" autocomplete="current-password" aria-label="Password" style="width:100%"></div>
+    <div style="display:flex;gap:8px"><button class="ghost big" id="pwAskCancel" type="button" style="flex:1">Cancel</button>
+      <button class="big" id="pwAskOk" type="button" style="flex:1">OK</button></div>
+  </div>
+</div>
 
 <div id="logView" hidden role="dialog" aria-label="Log">
   <div class="lg-top">
@@ -467,6 +504,7 @@
   const RX = '6e5a0002-8c2b-4f7e-9d3a-51ad3c0b7e10';
   const TX = '6e5a0003-8c2b-4f7e-9d3a-51ad3c0b7e10';
   const DATA = '6e5a0004-8c2b-4f7e-9d3a-51ad3c0b7e10';
+  const BOND = '6e5a0005-8c2b-4f7e-9d3a-51ad3c0b7e10';     // reading it makes the phone pair (it needs an encrypted link)
   const $ = id => document.getElementById(id);
   const enc = new TextEncoder(), dec = new TextDecoder();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -476,6 +514,7 @@
   const NOTE_PRESETS = ['LPA Briefing Night Tour', 'LPA & NPT Briefing Late Tour', 'LPA & NPT Briefing Early Tour'];
   $('notePresets').innerHTML = NOTE_PRESETS.map(t => `<option value="${t.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></option>`).join('');
 
+  let bondChar = null, lastHello = {}, remembered = null;
   let device = null, rx = null, tx = null, dataChar = null, chunk = 20, queue = Promise.resolve();
   // Opened from the Pi over its own Wi-Fi (http://10.42.0.1) rather than from GitHub over Bluetooth
   const WIFI_MODE = !!document.querySelector('meta[name="slideshow-transport"][content="wifi"]');
@@ -632,13 +671,81 @@
     const svc = await server.getPrimaryService(SVC);
     rx = await svc.getCharacteristic(RX);
     try { dataChar = await svc.getCharacteristic(DATA); } catch (e) { dataChar = null; }   // (older Pi software)
+    try { bondChar = await svc.getCharacteristic(BOND); } catch (e) { bondChar = null; }   // (older Pi software)
     tx = await svc.getCharacteristic(TX);
     chunk = 20;
     const h = await request({ cmd: 'hello' });
     chunk = Math.max(20, Math.min(180, (h.mtu || 23) - 3));
     nonce = h.nonce;
+    lastHello = h;
     $('btName').textContent = h.name || 'Slideshow';
     conn('Connected to ' + (h.name || 'Slideshow'), 'on');
+  }
+
+  // After connecting: a remembered (paired) phone goes straight in; otherwise log in with the saved password
+  async function signIn(saved) {
+    if (lastHello.remembered) {
+      if (!creds) creds = saved && saved.pass ? saved : { user: (saved && saved.user) || '', pass: '' };
+      keyNonce = null;                       // (no password typed this time — asked for if something needs it)
+      started(await request({ cmd: 'get' }));
+      return true;
+    }
+    const c = creds && creds.pass ? creds : saved && saved.pass ? saved : null;
+    if (!c) return false;
+    started(await login(c.user, c.pass)); creds = c;
+    return true;
+  }
+
+  // "Remember this phone" over Bluetooth: the Pi opens pairing for a moment, the phone reads a value that
+  // needs a paired link (so it shows "Pair with Slideshow?"), then the Pi remembers it
+  async function rememberPhone() {
+    if (WIFI_MODE || !bondChar) return;
+    try {
+      let r = await request({ cmd: 'rememberMe' });
+      if (r.remembered) { remembered = true; say('✓ This phone will skip the log-in from now on'); return; }
+      if (!r.ok) return;
+      say('Your phone will ask to pair with the slideshow — tap Pair (the number is on the TV too)');
+      try { await exclusive(() => bondChar.readValue()); } catch (e) { /* not paired, or the link changed while pairing */ }
+      for (let i = 0; i < 2; i++) {
+        try { r = await request({ cmd: 'rememberMe', done: true }); } catch (e) { r = {}; }
+        if (r.error === 'login') { await reLogin(); continue; }       // (pairing can give the phone a new connection)
+        break;
+      }
+      if (r.remembered) { remembered = true; say('✓ Paired — this phone will skip the log-in from now on'); }
+      else say('Not remembered: ' + (r.msg || 'the phone didn\'t pair') + '. You can try again from the Bluetooth section.', true);
+    } catch (e) { say('Not remembered — connection lost', true); }
+  }
+
+  // Something needs the password itself (to encrypt a Wi-Fi password or key) but this phone signed in
+  // without one (remembered) — ask for it just this once
+  function askPassword() {
+    return new Promise(resolve => {
+      const box = $('pwAsk'), inp = $('pwAskPass');
+      inp.value = ''; box.hidden = false; setTimeout(() => inp.focus(), 50);
+      const done = v => { box.hidden = true; $('pwAskOk').onclick = $('pwAskCancel').onclick = inp.onkeydown = null; resolve(v); };
+      $('pwAskOk').onclick = () => done(inp.value);
+      $('pwAskCancel').onclick = () => done(null);
+      inp.onkeydown = e => { if (e.key === 'Enter') done(inp.value); };
+    });
+  }
+  async function needPassword() {
+    if (creds && creds.pass && keyNonce) return true;
+    for (;;) {
+      const pass = (creds && creds.pass) || await askPassword();
+      if (!pass) return false;
+      const user = (creds && creds.user) || loadCreds().user || $('user').value.trim() || 'joe';
+      try {
+        if (!nonce) nonce = (await request({ cmd: 'hello' })).nonce;
+        await login(user, pass);
+        creds = { user, pass };
+        return true;
+      } catch (e) {
+        const r = e.reply || {};
+        if (creds) creds.pass = '';
+        say(r.error === 'login' ? 'Wrong password' : r.error === 'locked' ? 'Too many wrong attempts — wait a minute' : 'Could not check the password', true);
+        if (r.error !== 'login') return false;
+      }
+    }
   }
 
   let keyNonce = null;
@@ -661,7 +768,7 @@
       $('user').value = saved.user || 'joe';
       $('pass').value = saved.pass || '';
       $('remember').checked = !!saved.pass;
-      if (saved.pass) { try { started(await login(saved.user, saved.pass)); creds = saved; return; } catch (e) { /* ask */ } }
+      try { if (await signIn(saved)) return; } catch (e) { /* ask */ }
       view('vLogin');
     } catch (e) {
       conn('Not connected');
@@ -682,6 +789,7 @@
       creds = { user, pass };
       saveCreds($('remember').checked ? creds : { user });
       started(r);
+      if ($('remember').checked && !WIFI_MODE && !(r.remember && r.remember.me)) rememberPhone();
     } catch (e) {
       const r = e.reply || {};
       say(r.error === 'locked' ? `Too many wrong attempts — try again in ${r.wait} seconds` : r.error === 'login' ? 'Wrong user name or password' : 'Could not log in: ' + e.message, true);
@@ -723,10 +831,15 @@
   // would use the same one-time code (the Pi then saw the extra ones as wrong passwords and could lock you out)
   let reLoggingIn = null;
   function reLogin() {
-    if (!creds) { view('vLogin'); return Promise.resolve(); }
+    if (!creds || (!creds.pass && WIFI_MODE)) { view('vLogin'); return Promise.resolve(); }
     if (!reLoggingIn) {
       reLoggingIn = (async () => {
-        try { started(await login(creds.user, creds.pass)); } catch (e) { view('vLogin'); }
+        try {
+          if (!creds.pass) {                                  // (remembered phone: ask the Pi again)
+            const h = await request({ cmd: 'hello' }); nonce = h.nonce; lastHello = h;
+            if (!(await signIn(null))) view('vLogin');
+          } else started(await login(creds.user, creds.pass));
+        } catch (e) { view('vLogin'); }
       })().finally(() => { reLoggingIn = null; });
     }
     return reLoggingIn;
@@ -743,7 +856,7 @@
       await sleep(1500 * (i + 1));
       try {
         await openLink();
-        if (creds) { started(await login(creds.user, creds.pass)); } else view('vLogin');
+        if (!(await signIn(loadCreds()))) view('vLogin');
         return;
       } catch (e) { /* keep trying */ }
     }
@@ -784,6 +897,7 @@
     $('videoCard').hidden = !v;
     vid = v || null;
     if (!v) { $('vidKeepBar').classList.remove('show'); return; }
+    badge('videoBadge', { '720': '720p', '1080': '1080p', auto: 'Auto' }[v.res] || '');
     if (!vidBusy) { $('vidRes').value = v.res; $('vidGpu').value = v.gpu; $('vidDraw').value = v.draw || 'chip'; }
     if (!vidBusy) $('vidTv').checked = !!v.tv;
     $('vidPage').hidden = !cfg;                       // (slide change / margin need the slideshow running)
@@ -826,6 +940,7 @@
     drawVideo(r.video);
     showUpdate(r.update || null);
     showOnline(r.online || null);
+    showRemember(r.remember || null);
     const nr = $('notRunning');
     // Page and PowerPoint there but the screen not answering for a while → it's frozen: offer a restart
     const stuck = !r.running && r.page && r.pptx;
@@ -956,6 +1071,8 @@
 
   function renderNotes() {
     const list = $('noteList'); list.innerHTML = '';
+    const nn = (cfg.notes || []).length;
+    badge('notesBadge', nn ? nn + (nn === 1 ? ' note' : ' notes') : '');
     (cfg.notes || []).forEach((n, i) => {
       const box = document.createElement('div');
       box.className = 'note';
@@ -1357,7 +1474,7 @@
   // "Installing…" (the Pi installs it, then restarts into the slideshow and this remote reconnects).
   let upd = null, updWasInstalling = false;
   function showUpdate(u) {
-    upd = u;
+    upd = u; updBadge();
     const b = $('updBtn'), t = $('updText');
     $('updOther').hidden = true;
     t.style.color = '';
@@ -1381,10 +1498,49 @@
     }
     if (u.error) { t.textContent = '⚠ ' + u.error; t.style.color = '#ff8a8a'; }
   }
+  // ---------- Sections that open when tapped ----------
+  document.querySelectorAll('.card.fold').forEach(card => {
+    const h = card.querySelector(':scope > h2'), body = document.createElement('div');
+    body.className = 'fold-body';
+    while (h.nextSibling) body.appendChild(h.nextSibling);
+    card.appendChild(body);
+    h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0'); h.setAttribute('aria-expanded', 'false');
+    const toggle = () => { const o = card.classList.toggle('open'); h.setAttribute('aria-expanded', o); };
+    h.addEventListener('click', toggle);
+    h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  });
+  function badge(id, text, isNew) { const b = $(id); b.textContent = text || ''; b.classList.toggle('new', !!isNew); }
+
+  // ---------- Remembered phones (skip the log-in) ----------
+  function showRemember(m) {
+    if (!m || !m.can || !bondChar) { $('remBox').hidden = true; return; }
+    $('remBox').hidden = false;
+    remembered = m.me;
+    $('remText').textContent = (m.me ? '✓ This phone is remembered — it skips the log-in. ' : 'This phone asks for the log-in each time. ') +
+      (m.count ? m.count + (m.count === 1 ? ' phone is' : ' phones are') + ' remembered.' : '');
+    $('remMe').hidden = m.me;
+    $('remForget').hidden = !m.count;
+  }
+  $('remMe').onclick = () => rememberPhone();
+  $('remForget').onclick = async () => {
+    if (!confirm('Forget every remembered phone? They\'ll need the password next time.')) return;
+    try {
+      const r = await request({ cmd: 'forgetPhones', all: true });
+      if (r.ok) { showRemember(r.remember); say('Remembered phones forgotten'); }
+    } catch (e) { say('Connection lost', true); }
+  };
+
   // ---------- Online updates (the Pi downloads from the private GitHub repository) ----------
   let online = null, onlineAsked = false, onlineWasBusy = null;
+  function updBadge() {
+    if (upd && upd.installing) badge('updBadge', 'Installing…', true);
+    else if (upd && upd.ready) badge('updBadge', 'Ready to install', true);
+    else if (online && online.busy === 'downloading') badge('updBadge', 'Downloading…', true);
+    else if (online && online.info && online.info.newer && !online.info.staged) badge('updBadge', 'Update available', true);
+    else badge('updBadge', '');
+  }
   function showOnline(o) {
-    online = o;
+    online = o; updBadge();
     $('onlineBox').hidden = !o;
     if (!o) return;
     if (o.configured && !onlineAsked) { onlineAsked = true; request({ cmd: 'onlineCheck' }).catch(() => {}); }   // (once when the remote opens)
@@ -1440,7 +1596,8 @@
   $('onlineKeySave').onclick = async () => {
     const token = $('onlineKey').value.trim();
     if (!token) { say('Paste the key first', true); return; }
-    if (await onlineCmd({ cmd: 'onlineKey', token })) {
+    if (!(await needPassword())) return;
+    if (await onlineCmd({ cmd: 'onlineKey', secret: await seal(token) })) {
       $('onlineKey').value = ''; $('onlineKeyBox').hidden = true; say('✓ Key saved — checking GitHub');
     }
   };
@@ -1647,7 +1804,10 @@
     try {
       const msg = { cmd: 'wifiJoin', ssid, security: sec, identity, hidden: $('wjHidden').checked };
       if (ent) Object.assign(msg, { eap: $('wjEap').value, phase2: $('wjPhase2').value, anonymous: $('wjAnon').value.trim(), domain: $('wjDomain').value.trim() });
-      if (pass) msg.secret = await seal(pass);
+      if (pass) {
+        if (!(await needPassword())) return;
+        msg.secret = await seal(pass);
+      }
       const r = await request(msg);
       if (!r.ok) { say('Not saved: ' + (r.msg || r.error), true); if (r.error === 'login') reLogin(); return; }
       $('wifiJoin').hidden = true;
