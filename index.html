@@ -666,14 +666,30 @@
     return [...sig].map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  // The Bluetooth link sometimes drops straight after connecting, before the phone or PC has read the
+  // slideshow's services ("GATT Server is disconnected. Cannot retrieve services") — common on Windows,
+  // and after the Pi restarts its Bluetooth. A fresh attempt nearly always works, so try up to 3 times.
+  async function linkUp3() {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const server = await device.gatt.connect();
+        const svc = await server.getPrimaryService(SVC);
+        rx = await svc.getCharacteristic(RX);
+        try { dataChar = await svc.getCharacteristic(DATA); } catch (e) { dataChar = null; }   // (older Pi software)
+        try { bondChar = await svc.getCharacteristic(BOND); } catch (e) { bondChar = null; }   // (older Pi software)
+        tx = await svc.getCharacteristic(TX);
+        return;
+      } catch (e) {
+        if (attempt >= 3 || e.name === 'NotFoundError' || e.name === 'SecurityError') throw e;
+        conn('Connecting… (try ' + (attempt + 1) + ' of 3)', 'busy');
+        try { device.gatt.disconnect(); } catch (x) {}
+        await new Promise(r => setTimeout(r, 900 * attempt));
+      }
+    }
+  }
   async function openLink() {
     conn('Connecting…', 'busy');
-    const server = await device.gatt.connect();
-    const svc = await server.getPrimaryService(SVC);
-    rx = await svc.getCharacteristic(RX);
-    try { dataChar = await svc.getCharacteristic(DATA); } catch (e) { dataChar = null; }   // (older Pi software)
-    try { bondChar = await svc.getCharacteristic(BOND); } catch (e) { bondChar = null; }   // (older Pi software)
-    tx = await svc.getCharacteristic(TX);
+    await linkUp3();
     chunk = 20;
     const h = await request({ cmd: 'hello' });
     chunk = Math.max(20, Math.min(180, (h.mtu || 23) - 3));
@@ -773,7 +789,11 @@
       view('vLogin');
     } catch (e) {
       conn('Not connected');
-      if (e.name !== 'NotFoundError') say('Could not connect: ' + (e.message || e), true);   // (NotFoundError = chooser cancelled)
+      if (e.name !== 'NotFoundError')                                                       // (NotFoundError = chooser cancelled)
+        say(/disconnected|GATT|NetworkError/i.test((e.message || '') + e.name)
+          ? 'The slideshow\'s Bluetooth dropped while connecting (tried 3 times). Tap Connect again — on a PC, if it keeps happening, ' +
+            'remove "Slideshow" from Windows Settings → Bluetooth & devices first.'
+          : 'Could not connect: ' + (e.message || e), true);
     }
   };
 
