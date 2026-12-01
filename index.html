@@ -1293,6 +1293,7 @@
   }
   function lgDraw(more) {
     const box = $('lgList');
+    if (!Array.isArray(lgEntries)) lgEntries = [];
     if (!lgEntries.length) {
       box.innerHTML = '<div class="empty" style="padding:20px 0">' + ($('lgProblems').checked ? 'No problems logged. 👍' : 'Nothing logged yet.') + '</div>';
     } else {
@@ -1317,7 +1318,9 @@
       const r = await request({ cmd: 'log', n: LOG_PAGE, skip: older ? lgEntries.length : 0,
         area: $('lgArea').value, problems: $('lgProblems').checked });
       if (!r.ok) throw new Error(r.msg || r.error || 'no reply');
-      lgEntries = older ? lgEntries.concat(r.entries) : r.entries;
+      // (a reply without the list — e.g. from Pi software in the middle of restarting — mustn't break the viewer)
+      if (!Array.isArray(r.entries)) throw new Error('the slideshow sent an unexpected reply — tap Refresh to try again');
+      lgEntries = older ? (lgEntries || []).concat(r.entries) : r.entries;
       if (!older) $('lgList').scrollTop = 0;
       lgDraw(r.more);
     } catch (e) {
