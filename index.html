@@ -35,6 +35,7 @@
   .fold-badge:empty { display: none; }
   .fold-badge.new { background: rgba(76,217,138,.18); color: var(--ok); }
   .fold-badge.bad { background: rgba(255,107,107,.16); color: var(--bad); }
+  .fold-badge.amber { background: rgba(245,185,66,.18); color: #f5b942; }
   button { font: inherit; border: 0; border-radius: 12px; padding: 12px 16px; background: var(--acc); color: #fff; font-weight: 600; cursor: pointer; }
   button.ghost { background: #26314a; color: var(--text); }
   button:disabled { opacity: .45; }
@@ -244,7 +245,7 @@
   </div>
 
   <div class="card">
-    <h2>Smooth Radio <span class="fold-badge" id="radioBadge"></span></h2>
+    <h2>Smooth Radio <span class="fold-badge" id="radioBadge"></span><span class="fold-badge" id="bufBadge"></span></h2>
     <div class="row"><label for="radioOn">Radio playing</label><label class="switch"><input type="checkbox" id="radioOn"><span></span></label></div>
     <div class="row"><label for="volume">Volume</label><input type="range" id="volume" min="0" max="100" step="1" data-key="volume"><span class="val" id="volumeVal"></span></div>
     <div class="row"><label for="autoRadio">Start radio automatically</label><label class="switch"><input type="checkbox" id="autoRadio" data-key="autoRadio"><span></span></label></div>
@@ -462,7 +463,7 @@
   </div>
 
   <div class="card pairbox always">
-    <h2>Bluetooth Settings</h2>
+    <h2>Bluetooth Settings <span class="fold-badge" id="btBadge"></span></h2>
     <div class="bt-src" id="btSrc" hidden><span class="ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg></span>
       <div><small id="btSrcLabel">Bluetooth is coming from</small><b id="btSrcName"></b><small id="btSrcNote"></small></div></div>
     <div id="pairText">Pair your Android phone or Windows laptop with the slideshow once, then send it .pptx files.</div>
@@ -1052,6 +1053,7 @@
     const box = $('btSrc');
     if (!Array.isArray(list)) { box.hidden = true; return; }       // (older slideshow software: says nothing)
     const used = list.find(a => a.on && !a.standby), spare = list.find(a => a.standby);
+    badge('btBadge', !used ? 'Off' : used.kind === 'USB' ? 'USB Dongle' : 'Built In', used ? 'good' : 'bad');
     box.hidden = false;
     $('btSrcLabel').textContent = used ? 'Bluetooth is coming from' : 'Bluetooth';
     box.className = 'bt-src' + (!used ? ' none' : used.kind === 'USB' ? ' usb' : '');
@@ -1580,6 +1582,7 @@
   function badge(id, text, kind) {
     const b = $(id); b.textContent = text || '';
     b.classList.toggle('new', kind === true || kind === 'good'); b.classList.toggle('bad', kind === 'bad');
+    b.classList.toggle('amber', kind === 'amber');
   }
   function openFold(el) { const c = el.closest('.card.fold'); if (c && !c.classList.contains('open')) c.querySelector(':scope > h2').click(); }
 
@@ -1591,7 +1594,10 @@
     out: ['#ff6b6b', () => 'Ran out — waiting for 8 s before carrying on'],
     stopped: ['#888', () => 'Radio off'],
   };
+  // "Buffer" next to "Playing": red = collecting / ran out (not playing yet), amber = topping up, green = ready
+  const BUF_KIND = { collect: 'bad', out: 'bad', slow: 'amber', full: 'good' };
   function showRadioBuffer(b, running) {
+    badge('bufBadge', b && b.on && running && BUF_KIND[b.state] ? 'Buffer' : '', b && BUF_KIND[b.state]);
     $('rbRow').hidden = !b;                         // (only on the Pi, with up-to-date software)
     $('rbBox').hidden = !b || !b.on || !running;
     if (!b || !b.on) return;
