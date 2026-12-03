@@ -171,6 +171,19 @@
   .field select { width: 100%; }
   .tour { display: flex; align-items: center; gap: 8px; padding: 6px 0; } .tour span:first-child { width: 52px; flex: none; color: var(--dim); }
   .tour input[type=time] { flex: 1; min-width: 0; width: auto; }
+  /* Radio buffer status */
+  .rb-box { margin-top: 10px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.05); }
+  .rb-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin-bottom: 8px; }
+  .rb-top b { font-size: 16px; }
+  .rb-bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .rb-bar i { display: block; height: 100%; width: 0; border-radius: 6px; transition: width .5s; }
+  .rb-ticks { position: relative; height: 14px; font-size: 11px; opacity: .55; margin-top: 3px; }
+  .rb-ticks span { position: absolute; top: 0; }
+  .rb-ticks span:nth-child(1) { left: 0; } .rb-ticks span:nth-child(2) { left: 26.7%; transform: translateX(-50%); }
+  .rb-ticks span:nth-child(3) { right: 0; }
+  .rb-state { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
+  .rb-state .d { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .rb-hour { margin-top: 6px; font-size: 12.5px; opacity: .65; }
   #pwAsk { position: fixed; inset: 0; z-index: 120; background: rgba(5,8,14,.75); display: flex; align-items: center; padding: 20px; }
   #pwAsk[hidden] { display: none; }
   #pwAsk .card { width: 100%; max-width: 420px; margin: 0 auto; }
@@ -235,6 +248,14 @@
     <div class="row"><label for="radioOn">Radio playing</label><label class="switch"><input type="checkbox" id="radioOn"><span></span></label></div>
     <div class="row"><label for="volume">Volume</label><input type="range" id="volume" min="0" max="100" step="1" data-key="volume"><span class="val" id="volumeVal"></span></div>
     <div class="row"><label for="autoRadio">Start radio automatically</label><label class="switch"><input type="checkbox" id="autoRadio" data-key="autoRadio"><span></span></label></div>
+    <div class="row" id="rbRow" hidden><label for="radioBuffer">Radio buffer (30-second cushion)</label><label class="switch"><input type="checkbox" id="radioBuffer" data-key="radioBuffer"><span></span></label></div>
+    <div class="rb-box" id="rbBox" hidden>
+      <div class="rb-top"><span>In hand</span><b><span id="rbAhead">0 s</span> <span style="opacity:.6;font-weight:500">of 30</span></b></div>
+      <div class="rb-bar"><i id="rbFill"></i></div>
+      <div class="rb-ticks"><span>0</span><span>8</span><span>30 s</span></div>
+      <div class="rb-state"><span class="d" id="rbDot"></span><span id="rbText">—</span></div>
+      <div class="rb-hour" id="rbHour"></div>
+    </div>
   </div>
 
   <div class="card">
@@ -288,7 +309,7 @@
   </div>
 
   <div class="card always" id="filesCard">
-    <h2>PowerPoints saved on the slideshow <span class="fold-badge" id="filesBadge"></span></h2>
+    <h2>PowerPoints and Wi-Fi Upload <span class="fold-badge" id="filesBadge"></span></h2>
     <div id="fileList"><div class="empty">Loading…</div></div>
     <div class="filebtns">
       <button class="ghost danger" id="delBtn" type="button" disabled>Delete selected</button>
@@ -441,7 +462,7 @@
   </div>
 
   <div class="card pairbox always">
-    <h2>Send a PowerPoint by Bluetooth</h2>
+    <h2>Bluetooth Settings</h2>
     <div class="bt-src" id="btSrc" hidden><span class="ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg></span>
       <div><small id="btSrcLabel">Bluetooth is coming from</small><b id="btSrcName"></b><small id="btSrcNote"></small></div></div>
     <div id="pairText">Pair your Android phone or Windows laptop with the slideshow once, then send it .pptx files.</div>
@@ -1012,6 +1033,7 @@
       if (warn) $('sleepText').textContent += ' ⚠ ' + warn;
     }
     $('radioOn').checked = !!r.radio;
+    showRadioBuffer(r.radioBuf || null, r.running);
     badge('radioBadge', r.radio ? 'Playing' : 'Off', !!r.radio);
 
     const left = r.pairing || 0;
@@ -1050,6 +1072,7 @@
     $('noteScaleVal').textContent = cfg.noteScale + '%';
     $('qrScaleVal').textContent = (cfg.qrScale || 100) + '%';
     $('sleepNotice').checked = cfg.sleepNotice !== false;      // (on unless switched off)
+    $('radioBuffer').checked = cfg.radioBuffer !== false;      // (on unless switched off)
     if (!cfg.qrScale) $('qrScale').value = 100;
     $('weatherScaleVal').textContent = (cfg.weatherScale || 100) + '%';
     if (!cfg.weatherScale) $('weatherScale').value = 100;
@@ -1559,6 +1582,27 @@
     b.classList.toggle('new', kind === true || kind === 'good'); b.classList.toggle('bad', kind === 'bad');
   }
   function openFold(el) { const c = el.closest('.card.fold'); if (c && !c.classList.contains('open')) c.querySelector(':scope > h2').click(); }
+
+  // ---------- Radio buffer (what the TV's radio has in hand) ----------
+  const RB_LOOK = {
+    collect: ['#4c9dff', a => 'Collecting the buffer — ' + a + ' s of 30, the radio starts at 30'],
+    slow: ['#f5b942', () => 'Playing 3% slower to build it back up (same pitch)'],
+    full: ['#4cd964', () => 'Full — playing normally, 30 s behind live'],
+    out: ['#ff6b6b', () => 'Ran out — waiting for 8 s before carrying on'],
+    stopped: ['#888', () => 'Radio off'],
+  };
+  function showRadioBuffer(b, running) {
+    $('rbRow').hidden = !b;                         // (only on the Pi, with up-to-date software)
+    $('rbBox').hidden = !b || !b.on || !running;
+    if (!b || !b.on) return;
+    const [col, text] = RB_LOOK[b.state] || RB_LOOK.stopped, a = Math.max(0, b.ahead | 0);
+    $('rbAhead').textContent = (a > 30 ? '30+' : a) + ' s';
+    $('rbFill').style.width = Math.min(100, a / 30 * 100) + '%';
+    $('rbFill').style.background = col; $('rbDot').style.background = col;
+    $('rbText').textContent = text(a);
+    $('rbHour').textContent = 'Last hour: ' + (b.gaps ? b.gaps + (b.gaps === 1 ? ' gap' : ' gaps') : 'no gaps') +
+      (b.covered ? ' · ' + b.covered + (b.covered === 1 ? ' Wi-Fi drop' : ' Wi-Fi drops') + ' covered by the buffer' : '');
+  }
 
   // ---------- Remembered phones (skip the log-in) ----------
   function showRemember(m) {
