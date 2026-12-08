@@ -529,6 +529,80 @@
   const DATA = '6e5a0004-8c2b-4f7e-9d3a-51ad3c0b7e10';
   const BOND = '6e5a0005-8c2b-4f7e-9d3a-51ad3c0b7e10';     // reading it makes the phone pair (it needs an encrypted link)
   const $ = id => document.getElementById(id);
+  // ---------- Which machine: the same page runs on a Raspberry Pi and on a Dell Wyse 3040 ----------
+  // The words written for the Pi are swapped for the Wyse's as they appear (nothing changes on a Pi).
+  // Only the slideshow's own screens and panels are touched — never the slides, banner or file names.
+  const MACHINE_WORDS = {
+    wyse: [
+      [/Shut the Pi down — needs a timer plug to switch it back on/g, 'Shut the Wyse down — it switches itself back on by its own clock'],
+      [/Shut the Pi down \(needs a timer plug\)/g, 'Shut the Wyse down (switches itself back on)'],
+      [/on the Pi the TV is also told to go to standby \(if it supports HDMI-CEC\) and the HDMI signal is switched off/g,
+        'the DisplayPort signal is switched off, so most TVs go to standby by themselves'],
+      [/Shut down: set a timer plug to cut the power about 10 minutes after the start time and to switch it back on at the wake time\./g,
+        'Shut down: the Wyse switches itself off at the start time and back on by its own clock 15 minutes before the wake time (a timer plug isn\'t needed).'],
+      [/, ready for the timer plug,/g, ','],
+      [/720p is recommended for a Pi 3 — 1080p uses about\s+twice the graphics memory \(the cause of screen freezes\) and runs hotter\./g,
+        '1080p suits the Wyse — its graphics share the 2 GB main memory, so there\'s no small graphics pool to run out of. 720p is lighter and runs cooler.'],
+      [/ — lightest for the Pi/g, ' — lightest'],
+      [/The Pi's built-in (Wi-Fi|Bluetooth)/g, 'Built-in $1'],
+      [/the Pi's built-in/g, 'the built-in'],
+      [/Raspberry Pi/g, 'Wyse 3040'],
+      [/the Pi's SD card/g, 'the Wyse\'s own storage'],
+      [/\bSD card\b/g, 'storage'],
+      [/\bpi-slideshow \.zip/g, 'wyse-slideshow .zip'],
+      [/\bHDMI\b(?!-CEC)/g, 'DisplayPort'],
+      [/\bPi 3\b/g, 'Wyse'],
+      [/\bPi\b/g, 'Wyse'],
+    ],
+  };
+  const WORD_TEST = /\bPi\b|Raspberry|HDMI|SD card|timer plug|pi-slideshow/;
+  let machineRules = null, machineSkip = '', machineObs = null;
+  function fixWords(s) {
+    if (!machineRules || !s || !WORD_TEST.test(s)) return s;
+    for (const [re, to] of machineRules) s = s.replace(re, to);
+    return s;
+  }
+  const skipped = el => !!(machineSkip && el && el.closest(machineSkip));
+  function fixText(n) { const v = fixWords(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+  function fixAttrs(el) {
+    for (const a of ['title', 'placeholder', 'aria-label']) {
+      const v = el.getAttribute(a); if (v) { const f = fixWords(v); if (f !== v) el.setAttribute(a, f); }
+    }
+  }
+  function fixWordsIn(root) {
+    if (!machineRules || !root) return;
+    if (root.nodeType === 3) { if (!skipped(root.parentElement)) fixText(root); return; }
+    if (root.nodeType !== 1 || skipped(root)) return;
+    fixAttrs(root);
+    root.querySelectorAll('[title],[placeholder],[aria-label]').forEach(el => { if (!skipped(el)) fixAttrs(el); });
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT,
+      { acceptNode: n => WORD_TEST.test(n.nodeValue) && !skipped(n.parentElement) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT });
+    const todo = []; while (w.nextNode()) todo.push(w.currentNode);
+    todo.forEach(fixText);
+  }
+  // kind: 'pi' | 'wyse'; roots: the elements whose words to keep fixed; skip: selector never touched
+  function setMachine(kind, roots, skip) {
+    const rules = MACHINE_WORDS[kind] || null;
+    if (rules === machineRules) return;
+    machineRules = rules; machineSkip = skip || '';
+    document.documentElement.dataset.machine = kind || 'pi';
+    if (machineObs) { machineObs.disconnect(); machineObs = null; }
+    if (!rules) return;
+    if (document.title) document.title = fixWords(document.title);
+    roots.forEach(r => r && fixWordsIn(r));
+    machineObs = new MutationObserver(list => {
+      for (const m of list) {
+        if (m.type === 'characterData') fixWordsIn(m.target);
+        else if (m.type === 'attributes') fixWordsIn(m.target.nodeType === 1 ? m.target : null);
+        else m.addedNodes.forEach(fixWordsIn);
+      }
+    });
+    roots.forEach(r => r && machineObs.observe(r, { subtree: true, childList: true, characterData: true,
+      attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label'] }));
+  }
+
+  // The remote works with both: the slideshow says which machine it is in its status (none → a Pi)
+  const REMOTE_RAW = '#pptxName, #noteList, #fileList, #upName, #dlName, #wifiList, #btName, input, textarea';
   const enc = new TextEncoder(), dec = new TextDecoder();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pad = n => String(n).padStart(2, '0');
@@ -840,8 +914,16 @@
   };
   $('pass').addEventListener('keydown', e => { if (e.key === 'Enter') $('loginBtn').click(); });
 
-  function loadCreds() { try { return JSON.parse(localStorage.getItem('slideshowRemote') || '{}'); } catch (e) { return {}; } }
-  function saveCreds(c) { try { localStorage.setItem('slideshowRemote', JSON.stringify(c)); } catch (e) {} }
+  // Log-ins are kept per slideshow (the Pi and the Wyse can have different passwords). The first time a
+  // slideshow is used, the log-in saved before this (one for all) is offered.
+  const credKey = () => 'slideshowRemote' + (WIFI_MODE ? '@' + location.host : device && device.name ? ':' + device.name : '');
+  function loadCreds() {
+    try {
+      const own = localStorage.getItem(credKey());
+      return JSON.parse(own || localStorage.getItem('slideshowRemote') || '{}');
+    } catch (e) { return {}; }
+  }
+  function saveCreds(c) { try { localStorage.setItem(credKey(), JSON.stringify(c)); } catch (e) {} }
 
   function started(r) {
     view('vMain');
@@ -943,6 +1025,9 @@
     badge('videoBadge', { '720': '720p', '1080': '1080p', auto: 'Auto' }[v.res] || '');
     if (!vidBusy) { $('vidRes').value = v.res; $('vidGpu').value = v.gpu; $('vidDraw').value = v.draw || 'chip'; }
     if (!vidBusy) $('vidTv').checked = !!v.tv;
+    // (a Wyse can't switch the TV on/off — DisplayPort has no TV control)
+    const tvRow = $('vidTv').closest('.row');
+    tvRow.hidden = v.tvOk === false; if (tvRow.nextElementSibling) tvRow.nextElementSibling.hidden = v.tvOk === false;
     $('vidPage').hidden = !cfg;                       // (slide change / margin need the slideshow running)
     const p = v.pending;
     $('vidKeepBar').classList.toggle('show', !!p);
@@ -980,6 +1065,7 @@
 
   function showState(r) {
     state = r;
+    setMachine((r.machine && r.machine.kind) || 'pi', [document.body], REMOTE_RAW);
     drawVideo(r.video);
     showUpdate(r.update || null);
     showOnline(r.online || null);
@@ -1011,10 +1097,12 @@
     $('piHealth').hidden = !h || (h.temp == null && h.cpu == null);
     if (h) {
       const tc = h.temp == null ? '' : h.temp >= 80 ? 'hot' : h.temp >= 70 ? 'warm' : 'ok';
-      $('piHealth').innerHTML = '<span>Raspberry Pi</span>' +
+      $('piHealth').innerHTML = `<span>${esc((h.machine && h.machine.name) || (r.machine && r.machine.name) || 'Raspberry Pi')}</span>` +
         (h.temp != null ? `<b class="${tc}">${Math.round(h.temp)}°C</b>` : '') +
         (h.cpu != null ? `<span>CPU <b>${h.cpu}%</b></span>` : '') +
         (h.mem != null ? `<span>Memory <b>${h.mem}%</b></span>` : '') +
+        (h.gfxTotal ? `<span>Graphics memory <b>${h.gfxFree}</b> of ${h.gfxTotal} MB free</span>` : '') +
+        (h.gpu ? `<span>Graphics chip <b>${h.gpu.mhz}</b> of ${h.gpu.max} MHz</span>` : '') +
         (h.throttled && h.throttled.length ? `<span class="warn2">⚠ ${esc(h.throttled.join(', '))}</span>` : '');
     }
     $('slideText').textContent = !r.running ? '' : !r.total ? 'Loading…' : !r.slide ? `No slides showing right now (all ${r.total} switched off by their notes)`
