@@ -344,6 +344,36 @@
       phone unlocked until it finishes. Shrink big files first (PowerPoint: File → Compress Pictures).</span></div>
   </div>
 
+  <div class="card always fold" id="pptOnCard" hidden>
+    <h2>Online PowerPoints <span class="fold-badge" id="pptOnBadge"></span></h2>
+    <!-- PowerPoints kept in the private GitHub repository: this slideshow fetches them when asked -->
+    <div class="sub" id="pptOnText" style="margin-bottom:8px"></div>
+    <button class="big" id="pptOnCheck" type="button">Check for new PowerPoints</button>
+    <div id="pptUpArea" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <div class="field"><label for="pptUpTo">Upload to</label>
+        <select id="pptUpTo" style="width:100%">
+          <option value="both">Both slideshows</option>
+          <option value="this">Only this slideshow</option>
+          <option value="other">Only the other slideshow</option>
+        </select></div>
+      <button class="ghost big" id="pptUpBtn" type="button">⬆ Upload a PowerPoint online…</button>
+      <input type="file" id="pptUpInput" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
+      <div class="sub" id="pptUpText" style="margin-top:6px"></div>
+      <button class="ghost" id="pptKeyShow" type="button" style="width:100%;margin-top:6px;font-size:14px">Set up uploading on this phone</button>
+      <div id="pptKeyBox" hidden>
+        <div class="field"><label for="pptKey">Upload key (GitHub, write access to the PowerPoints repository only)</label>
+          <input type="password" id="pptKey" autocomplete="off" spellcheck="false" placeholder="github_pat_…" style="width:100%"></div>
+        <div class="two" style="display:flex;gap:8px"><button class="big" id="pptKeySave" type="button" style="flex:1">Save key</button>
+          <button class="ghost big" id="pptKeyForget" type="button" style="flex:1" hidden>Remove key</button></div>
+        <div class="sub" style="margin-top:6px">Kept on this phone only, locked with a code from this slideshow: it can only be
+          used while you're logged in to the slideshow. Never sent to the slideshow, never shown again.</div>
+      </div>
+    </div>
+    <div class="hint">Upload goes straight from this phone to your private GitHub repository (needs this phone's
+      internet — use the Bluetooth remote). Then <b>Check for new PowerPoints</b> on each slideshow fetches them; one
+      deleted on GitHub is removed from the slideshows at the next check (ones from a USB stick are never touched).</div>
+  </div>
+
   <div class="card always fold" id="videoCard" hidden>
     <h2>Video <span class="fold-badge" id="videoBadge"></span></h2>
     <div class="field"><label for="vidRes">Resolution</label>
@@ -602,7 +632,7 @@
   }
 
   // The remote works with both: the slideshow says which machine it is in its status (none → a Pi)
-  const REMOTE_RAW = '#pptxName, #noteList, #fileList, #upName, #dlName, #wifiList, #btName, input, textarea';
+  const REMOTE_RAW = '#pptOnText, #pptUpText, #pptxName, #noteList, #fileList, #upName, #dlName, #wifiList, #btName, input, textarea';
   const enc = new TextEncoder(), dec = new TextDecoder();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pad = n => String(n).padStart(2, '0');
@@ -1069,6 +1099,7 @@
     drawVideo(r.video);
     showUpdate(r.update || null);
     showOnline(r.online || null);
+    showPptOnline(r.pptOnline || null);
     showRemember(r.remember || null);
     if (typeof r.logProblems === 'number') {
       const pr = r.logProblems, wn = r.logWarnings || 0;
@@ -1794,6 +1825,155 @@
   };
   $('onlineKeyForget').onclick = async () => {
     if (await onlineCmd({ cmd: 'onlineForget' })) { $('onlineKeyBox').hidden = true; say('Key removed from the Pi'); }
+  };
+
+  // ---------- Online PowerPoints (private GitHub repository) ----------
+  // Check: the slideshow fetches new PowerPoints itself (with its own read-only key).
+  // Upload: this phone sends the PowerPoint straight to GitHub with an upload key that's kept on this phone,
+  // encrypted (AES-GCM) with a code from the slideshow — given only to a phone logged in with the password,
+  // and itself encrypted on the way. So the key is useless without both this phone and a slideshow log-in.
+  let pptOn = null, pptPoll = null, pptWasBusy = false, pptUnlocked = null;   // pptUnlocked: {token, until, repo}
+  const PPT_MAX = 50 * 1024 * 1024;
+  const pptStoreKey = () => 'slideshowPptKey:' + ((lastHello && lastHello.name) || (WIFI_MODE ? location.host : 'slideshow'));
+  function showPptOnline(p) {
+    pptOn = p;
+    $('pptOnCard').hidden = !p || !p.available;
+    if (!p || !p.available) return;
+    const at = p.at ? ' Checked ' + new Date(p.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.' : '';
+    const res = p.result, bits = [];
+    if (res) {
+      if (res.added.length) bits.push('new: ' + res.added.join(', '));
+      if (res.updated.length) bits.push('updated: ' + res.updated.join(', '));
+      if (res.removed.length) bits.push('removed: ' + res.removed.join(', '));
+      if (res.skipped.length) bits.push('⚠ not used: ' + res.skipped.join(', '));
+    }
+    $('pptOnText').textContent = !p.configured ? 'Set up online updates first (Software update) — the same read-only key is used.'
+      : p.busy ? 'Checking GitHub…'
+      : p.error ? '⚠ ' + p.error
+      : res ? (bits.length ? bits.join(' · ') + '.' : 'Nothing new — ' + res.count + ' PowerPoint' + (res.count === 1 ? '' : 's') + ' online.') + at
+      : 'Repository: ' + p.repo;
+    $('pptOnCheck').disabled = !p.configured || !!p.busy || !linkUp();
+    $('pptOnCheck').textContent = p.busy ? 'Checking…' : 'Check for new PowerPoints';
+    badge('pptOnBadge', p.busy ? 'Checking…' : p.error ? 'Problem' : res && (res.added.length || res.updated.length) ? 'New' : '', p.error ? 'bad' : '');
+    let saved = null; try { saved = localStorage.getItem(pptStoreKey()); } catch (e) {}
+    $('pptKeyShow').textContent = saved ? 'Change the upload key on this phone' : 'Set up uploading on this phone';
+    $('pptKeyForget').hidden = !saved;
+    $('pptUpBtn').disabled = !saved || WIFI_MODE;
+    if (WIFI_MODE) $('pptUpText').textContent = 'Uploading online needs this phone\'s own internet — use the Bluetooth remote (here, use Fast upload instead).';
+    else if (!saved && !$('pptUpText').dataset.busy) $('pptUpText').textContent = 'Set up uploading on this phone first.';
+    if (pptWasBusy && !p.busy) { if (p.error) say('Online PowerPoints: ' + p.error, true); else { say('✓ Checked online PowerPoints'); loadFiles(); } }
+    pptWasBusy = !!p.busy;
+    clearTimeout(pptPoll);
+    if (p.busy) pptPoll = setTimeout(async () => {
+      try { const r = await request({ cmd: 'pptState' }); if (r.ok) showPptOnline(r.pptOnline); } catch (e) {}
+    }, 2000);
+  }
+  $('pptOnCheck').onclick = async () => {
+    try {
+      const r = await request({ cmd: 'pptCheck' });
+      if (r.ok) showPptOnline(r.pptOnline); else say(r.msg || r.error, true);
+    } catch (e) { say('Connection lost', true); }
+  };
+
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+  const fromHexU8 = h => new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)));
+  // The reverse of seal(): a value the slideshow encrypted for this log-in
+  async function unseal(box) {
+    const key = await hmacBytes(enc.encode(creds.pass), enc.encode('slideshow-secret:' + keyNonce));
+    const iv = fromHexU8(box.iv), ct = fromHexU8(box.ct);
+    const tagIn = new Uint8Array(19 + ct.length); tagIn.set(enc.encode('tag')); tagIn.set(iv, 3); tagIn.set(ct, 19);
+    if (toHex(await hmacBytes(key, tagIn)) !== box.tag) throw new Error('the slideshow\'s answer didn\'t check out');
+    const pt = new Uint8Array(ct.length);
+    for (let i = 0; i * 32 < ct.length; i++) {
+      const blk = new Uint8Array(20); blk.set(iv); new DataView(blk.buffer).setUint32(16, i, false);
+      const ks = await hmacBytes(key, blk);
+      for (let j = 0; j < 32 && i * 32 + j < ct.length; j++) pt[i * 32 + j] = ct[i * 32 + j] ^ ks[j];
+    }
+    return dec.decode(pt);
+  }
+  // AES-GCM key made from the slideshow's code (never stored on the phone)
+  async function pptLockKey() {
+    if (!subtle) throw new Error('this browser can\'t do the encryption needed');
+    if (!(await needPassword())) throw new Error('the slideshow password is needed');
+    let r = await request({ cmd: 'pptUnlock' });
+    if (!r.ok && r.error === 'password') { keyNonce = null; if (!(await needPassword())) throw new Error('the slideshow password is needed'); r = await request({ cmd: 'pptUnlock' }); }
+    if (!r.ok) throw new Error(r.msg || r.error);
+    const secret = fromHexU8(await unseal(r.box));
+    const raw = await hmacBytes(secret, enc.encode('slideshow-upload-key'));
+    return { key: await subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']), repo: r.repo, machine: r.machine };
+  }
+  async function pptToken() {
+    if (pptUnlocked && pptUnlocked.until > Date.now()) return pptUnlocked;
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(pptStoreKey()) || 'null'); } catch (e) {}
+    if (!saved) throw new Error('set up uploading on this phone first');
+    const { key, repo, machine } = await pptLockKey();
+    let token;
+    try { token = dec.decode(await subtle.decrypt({ name: 'AES-GCM', iv: unb64(saved.iv) }, key, unb64(saved.ct))); }
+    catch (e) { throw new Error('the saved key can\'t be unlocked by this slideshow — set it up again'); }
+    pptUnlocked = { token, repo, machine, until: Date.now() + 10 * 60000 };     // (locked again after 10 minutes)
+    return pptUnlocked;
+  }
+  async function gh(token, method, path, body) {
+    const r = await fetch('https://api.github.com' + path, { method, cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+        ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    let j = null; try { j = await r.json(); } catch (e) {}
+    return { status: r.status, ok: r.ok, j };
+  }
+  $('pptKeyShow').onclick = () => { $('pptKeyBox').hidden = !$('pptKeyBox').hidden; if (!$('pptKeyBox').hidden) $('pptKey').focus(); };
+  $('pptKeySave').onclick = async () => {
+    const token = $('pptKey').value.trim();
+    if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,250}$/.test(token)) { say('That doesn\'t look like a GitHub key (github_pat_…)', true); return; }
+    try {
+      const { key, repo } = await pptLockKey();
+      const t = await gh(token, 'GET', '/repos/' + repo);
+      if (t.status === 401) throw new Error('GitHub refused that key');
+      if (!t.ok) throw new Error('that key can\'t see ' + repo + ' — give it access on GitHub');
+      if (t.j && t.j.permissions && !t.j.permissions.push) throw new Error('that key can only read ' + repo + ' — it needs Contents: Read and write');
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(token)));
+      localStorage.setItem(pptStoreKey(), JSON.stringify({ iv: b64(iv), ct: b64(ct) }));
+      $('pptKey').value = ''; $('pptKeyBox').hidden = true; pptUnlocked = null;
+      say('✓ Upload key saved on this phone (locked to this slideshow)');
+      $('pptUpText').textContent = 'Ready to upload.';
+      showPptOnline(pptOn);
+    } catch (e) { say('Key not saved: ' + e.message, true); }
+  };
+  $('pptKeyForget').onclick = () => {
+    try { localStorage.removeItem(pptStoreKey()); } catch (e) {}
+    pptUnlocked = null; say('Upload key removed from this phone'); showPptOnline(pptOn);
+  };
+  $('pptUpBtn').onclick = () => $('pptUpInput').click();
+  $('pptUpInput').onchange = async () => {
+    const f = $('pptUpInput').files[0]; $('pptUpInput').value = '';
+    if (!f) return;
+    const text = t => { $('pptUpText').textContent = t; };
+    const name = f.name.replace(/[\\/:*?"<>|#%]/g, '_').trim();
+    if (!/\.pptx$/i.test(name)) { say('Only PowerPoint files (.pptx)', true); return; }
+    if (f.size > PPT_MAX) { say('Too big for uploading from the phone (over 50 MB) — use GitHub\'s website, or shrink the pictures', true); return; }
+    $('pptUpBtn').disabled = true; $('pptUpText').dataset.busy = '1';
+    try {
+      const data = new Uint8Array(await f.arrayBuffer());
+      // Really a PowerPoint? (a zip with ppt/presentation.xml listed at its end)
+      const tail = dec.decode(data.subarray(Math.max(0, data.length - 1048576)));
+      if (data[0] !== 0x50 || data[1] !== 0x4b || !tail.includes('ppt/presentation.xml')) throw new Error(name + ' isn\'t a PowerPoint inside');
+      text('Unlocking…');
+      const u = await pptToken();
+      const me = u.machine || ((state && state.machine && state.machine.kind) || 'pi');
+      const to = $('pptUpTo').value, folder = to === 'both' ? 'both' : to === 'this' ? me : (me === 'pi' ? 'wyse' : 'pi');
+      const path = '/repos/' + u.repo + '/contents/' + folder + '/' + encodeURIComponent(name);
+      text('Uploading ' + name + ' (' + (f.size / 1048576).toFixed(1) + ' MB) to GitHub…');
+      const old = await gh(u.token, 'GET', path);
+      const r = await gh(u.token, 'PUT', path, { message: 'Upload ' + name + ' (phone remote)', content: b64(data),
+        ...(old.ok && old.j && old.j.sha ? { sha: old.j.sha } : {}) });
+      if (r.status === 401) { pptUnlocked = null; throw new Error('GitHub refused the upload key — it may have expired (set up uploading again)'); }
+      if (!r.ok) throw new Error('GitHub answered ' + r.status + (r.j && r.j.message ? ' (' + r.j.message + ')' : ''));
+      text('✓ ' + name + ' uploaded to ' + (folder === 'both' ? 'both slideshows' : folder === 'pi' ? 'the Pi' : 'the Wyse') + '.');
+      say('✓ Uploaded ' + name + ' online' + (folder === 'both' || folder === me ? ' — fetching it now' : ''));
+      if (folder === 'both' || folder === me) $('pptOnCheck').click();
+    } catch (e) { text('⚠ ' + e.message); say('Upload failed: ' + e.message, true); }
+    finally { delete $('pptUpText').dataset.busy; $('pptUpBtn').disabled = false; }
   };
 
   function updUploaded(u) {
