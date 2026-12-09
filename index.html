@@ -337,15 +337,9 @@
       <button class="big" id="dlSave" type="button" hidden>Save to this phone</button>
       <button class="ghost" id="dlCancel" type="button" style="width:100%;margin-top:10px">Cancel download</button>
     </div>
-    <div class="hint">These are kept on the slideshow itself (the <b>PowerPoint Files</b> folder on its SD card). A USB stick
-      plugged into the slideshow has its PowerPoints copied in here, then the stick can come out.
-      The newest PowerPoint is the one that shows — tap <b>Show</b> to switch to another, <b>⬇</b> to download a copy.
-      <span id="btUpHint">Uploading goes over Bluetooth, so it's slow (roughly 1–3 minutes per MB): keep this app open and the
-      phone unlocked until it finishes. Shrink big files first (PowerPoint: File → Compress Pictures).</span></div>
-  </div>
-
-  <div class="card always fold" id="pptOnCard" hidden>
-    <h2>Online PowerPoints <span class="fold-badge" id="pptOnBadge"></span></h2>
+    <!-- Online PowerPoints: kept in the private GitHub repository, fetched by the slideshow when asked -->
+    <div id="pptOnCard" hidden style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px">
+    <div style="font-weight:700;margin-bottom:6px">Online PowerPoints <span class="fold-badge" id="pptOnBadge"></span></div>
     <!-- PowerPoints kept in the private GitHub repository: this slideshow fetches them when asked -->
     <div class="sub" id="pptOnText" style="margin-bottom:8px"></div>
     <button class="big" id="pptOnCheck" type="button">Check for new PowerPoints</button>
@@ -372,6 +366,12 @@
     <div class="hint">Upload goes straight from this phone to your private GitHub repository (needs this phone's
       internet — use the Bluetooth remote). Then <b>Check for new PowerPoints</b> on each slideshow fetches them; one
       deleted on GitHub is removed from the slideshows at the next check (ones from a USB stick are never touched).</div>
+    </div>
+    <div class="hint">These are kept on the slideshow itself (the <b>PowerPoint Files</b> folder on its SD card). A USB stick
+      plugged into the slideshow has its PowerPoints copied in here, then the stick can come out.
+      The newest PowerPoint is the one that shows — tap <b>Show</b> to switch to another, <b>⬇</b> to download a copy.
+      <span id="btUpHint">Uploading goes over Bluetooth, so it's slow (roughly 1–3 minutes per MB): keep this app open and the
+      phone unlocked until it finishes. Shrink big files first (PowerPoint: File → Compress Pictures).</span></div>
   </div>
 
   <div class="card always fold" id="videoCard" hidden>
