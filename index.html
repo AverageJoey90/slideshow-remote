@@ -380,6 +380,7 @@
       <select id="vidRes">
         <option value="720">720p (1280×720) — recommended</option>
         <option value="1080">1080p (1920×1080)</option>
+        <option value="2160" hidden disabled>4K (3840×2160) — 30 frames a second only, not recommended</option>
         <option value="auto">Auto (the TV's choice)</option>
         <option value="other" disabled hidden>Set by hand on the Pi</option>
       </select></div>
@@ -617,6 +618,12 @@
     machineRules = rules; machineSkip = skip || '';
     document.documentElement.dataset.machine = kind || 'pi';
     { const o = document.querySelector('#sleepMode option[value="saver"]'); if (o) { o.hidden = o.disabled = kind !== 'wyse'; } }   // (screen saver: Wyse only for now)
+    { // (Wyse: 1080p is the one to use; 4K only for checking — the Wyse can only send it at 30 frames a second)
+      const sel = document.getElementById('vidRes'), o = v => sel && sel.querySelector('option[value="' + v + '"]');
+      if (o('720')) o('720').textContent = kind === 'wyse' ? '720p (1280×720) — lighter' : '720p (1280×720) — recommended';
+      if (o('1080')) o('1080').textContent = kind === 'wyse' ? '1080p (1920×1080) — recommended' : '1080p (1920×1080)';
+      if (o('2160')) o('2160').hidden = o('2160').disabled = kind !== 'wyse';
+    }
     if (machineObs) { machineObs.disconnect(); machineObs = null; }
     if (!rules) return;
     if (document.title) document.title = fixWords(document.title);
@@ -1047,7 +1054,7 @@
     finally { $('restartScreen').disabled = false; }
   };
   // ---------- Video (resolution, memory limit, TV control) — kept by the Pi itself ----------
-  const RES_LABEL = { '1280x720': '720p (1280×720)', '1920x1080': '1080p (1920×1080)', auto: "the TV's choice (auto)" };
+  const RES_LABEL = { '1280x720': '720p (1280×720)', '1920x1080': '1080p (1920×1080)', '3840x2160': '4K (3840×2160)', auto: "the TV's choice (auto)" };
   let vid = null, vidDeadline = 0, vidTick = null, vidBusy = false;
   function drawVideo(v) {
     $('videoCard').hidden = !v;
