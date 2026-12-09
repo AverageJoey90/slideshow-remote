@@ -304,9 +304,10 @@
     <div class="row"><label for="sleepNotice">Show a notice 10 minutes before it sleeps and wakes</label><label class="switch"><input type="checkbox" id="sleepNotice" data-key="sleepNotice"><span></span></label></div>
     <div class="field" style="margin-top:6px"><label for="sleepMode">While asleep</label>
       <select id="sleepMode" data-key="sleepMode"><option value="screen">Screen off (Pi stays on, wakes by itself)</option><option value="shutdown">Shut the Pi down (needs a timer plug)</option></select></div>
+    <div class="row" id="sleepSaverRow"><label for="sleepSaver">Screen saver (clock and turning badge instead of black)</label><label class="switch"><input type="checkbox" id="sleepSaver" data-key="sleepSaver"><span></span></label></div>
     <div class="sub" id="sleepText" style="margin:6px 0 10px"></div>
     <div class="filebtns"><button class="ghost" id="wakeBtn" type="button">Wake for 1 hour</button><button class="ghost" id="sleepNowBtn" type="button">Sleep now</button></div>
-    <div class="hint">Screen off: slides, radio and banner stop, the screen goes black, the HDMI signal switches off and the TV is told to go to standby (if it supports HDMI-CEC). Shut down: set a timer plug to cut the power about 10 minutes after the start time and switch it back on at the wake time.</div>
+    <div class="hint">Screen off: slides, radio and banner stop, the screen goes black, the HDMI signal switches off and the TV is told to go to standby (if it supports HDMI-CEC). With the screen saver ticked the screen stays on instead, showing the time, when it wakes and the slowly turning badge. Shut down: set a timer plug to cut the power about 10 minutes after the start time and switch it back on at the wake time.</div>
   </div>
 
   <div class="card always" id="filesCard">
@@ -1195,6 +1196,7 @@
     $('noteScaleVal').textContent = cfg.noteScale + '%';
     $('qrScaleVal').textContent = (cfg.qrScale || 100) + '%';
     $('sleepNotice').checked = cfg.sleepNotice !== false;      // (on unless switched off)
+    $('sleepSaverRow').hidden = cfg.sleepMode === 'shutdown';
     $('radioBuffer').checked = cfg.radioBuffer !== false;      // (on unless switched off)
     if (!cfg.qrScale) $('qrScale').value = 100;
     $('weatherScaleVal').textContent = (cfg.weatherScale || 100) + '%';
@@ -1250,7 +1252,7 @@
         $(el.id + 'Val').textContent = key === 'edgeMargin' && +el.value === 0 ? 'Off' : el.value + (key === 'volume' ? '' : '%');
         change(key, read());
       });
-    } else el.addEventListener('change', () => { if (el.type !== 'time' || el.value) change(key, read()); if (key === 'newsMode') $('newsWindowRow').hidden = el.value === 'latest'; });
+    } else el.addEventListener('change', () => { if (el.type !== 'time' || el.value) change(key, read()); if (key === 'newsMode') $('newsWindowRow').hidden = el.value === 'latest'; if (key === 'sleepMode') $('sleepSaverRow').hidden = el.value === 'shutdown'; });
   });
 
   function renderNotes() {
