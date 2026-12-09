@@ -476,7 +476,7 @@
     <div id="wifiSaved" style="margin-top:12px"></div>
     <div id="hsBox">
       <div class="kv"><span>The slideshow's own Wi-Fi</span></div>
-      <div class="row"><label for="keepOn">Keep it on all the time when a USB Wi-Fi adapter or the network cable is plugged in — use this remote over Wi-Fi at <b>http://10.42.0.1</b></label>
+      <div class="row"><label for="keepOn">Keep it on all the time when <span id="keepWhen">a USB Wi-Fi adapter</span> or the network cable is plugged in — use this remote over Wi-Fi at <b>http://10.42.0.1</b></label>
         <label class="switch"><input type="checkbox" id="keepOn"><span></span></label></div>
       <div class="sub" id="keepText" style="margin:2px 0 10px"></div>
       <div id="hsInfo"></div>
@@ -484,8 +484,8 @@
       <div class="hint" id="hsHint">Fast upload, for big PowerPoints: the slideshow switches its Wi-Fi to a network of its own for a while (same name
         and password every time, so your phone joins it by itself after the first time). Upload on the page, then tap
         "I'm finished" — it goes back to its normal Wi-Fi then, or by itself after 10 minutes of nothing happening.
-        Uploads take seconds instead of minutes. With a USB Wi-Fi adapter plugged in, the adapter keeps the internet
-        and the Pi's built-in Wi-Fi does this.</div>
+        Uploads take seconds instead of minutes. <span id="hsTwo">With a USB Wi-Fi adapter plugged in, the adapter keeps the internet
+        and the Pi's built-in Wi-Fi does this.</span></div>
     </div>
     <div class="hint">Networks you join here are saved on the slideshow (its <b>wifi.txt</b>), so it joins them by itself
       next time. A <b>wifi.txt</b> on a USB stick plugged into the slideshow is added to it too.
@@ -2053,7 +2053,13 @@
     const hs = w.hotspot;
     $('wifiScanBtn').disabled = !w.hasWifi || !!(hs && hs.active && (w.adapters || []).length < 2);
     if (document.activeElement !== $('keepOn')) $('keepOn').checked = !!w.keepOn;
+    const wyse = document.documentElement.dataset.machine === 'wyse', two = (w.adapters || []).length > 1;
+    $('keepWhen').textContent = wyse ? 'a second Wi-Fi adapter' : 'a USB Wi-Fi adapter';
+    $('hsTwo').textContent = wyse ? 'With two Wi-Fi adapters plugged in, one keeps the internet and the other does this — nothing drops off.'
+      : 'With a USB Wi-Fi adapter plugged in, the adapter keeps the internet and the Pi\'s built-in Wi-Fi does this.';
     $('keepText').textContent = !w.keepOn ? '' :
+      wyse && !two && !w.ethernet ? 'Waiting for a second Wi-Fi adapter or the network cable. Until then the one adapter does normal Wi-Fi, and fast upload when you ask.' :
+      wyse ? (!(hs && hs.active) ? 'Starting…' : 'On' + (hs.dev ? ' (' + hs.dev + ')' : '') + ' — the Wyse keeps its internet on the ' + (two ? 'other Wi-Fi adapter' : 'network cable') + '.') :
       !w.usbPresent && !w.ethernet ? 'Waiting for a USB Wi-Fi adapter or the network cable. Until one is plugged in, the built-in Wi-Fi works as before: normal Wi-Fi, and fast upload when you ask.' :
       !(hs && hs.active) ? 'Starting…' :
       ((w.adapters || []).length < 2 && !w.ethernet ? 'On. With only the built-in Wi-Fi, the Pi has no internet over Wi-Fi while this is on — plug in a USB Wi-Fi adapter or the network cable for that.' :
