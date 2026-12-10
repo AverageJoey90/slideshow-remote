@@ -601,12 +601,29 @@
     return s;
   }
   const skipped = el => !!(machineSkip && el && el.closest(machineSkip));
-  function fixText(n) { const v = fixWords(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; }
+  // What was changed is noted, so the Pi's words can be put back when the same page next connects to a Pi
+  // (one phone, two slideshows: the work Pi and the Wyse)
+  let swapped = [];
+  function noteSwap(entry) {
+    swapped.push(entry);
+    if (swapped.length > 3000) swapped = swapped.filter(e => e[0].isConnected);      // (gone from the page: forget)
+  }
+  function fixText(n) { const v = fixWords(n.nodeValue); if (v !== n.nodeValue) { noteSwap([n, null, n.nodeValue, v]); n.nodeValue = v; } }
   function fixAttrs(el) {
     for (const a of ['title', 'placeholder', 'aria-label']) {
-      const v = el.getAttribute(a); if (v) { const f = fixWords(v); if (f !== v) el.setAttribute(a, f); }
+      const v = el.getAttribute(a); if (v) { const f = fixWords(v); if (f !== v) { noteSwap([el, a, v, f]); el.setAttribute(a, f); } }
     }
   }
+  function unfixWords() {
+    for (let i = swapped.length - 1; i >= 0; i--) {
+      const [n, a, was, now] = swapped[i];
+      if (a) { if (n.getAttribute(a) === now) n.setAttribute(a, was); }
+      else if (n.nodeValue === now) n.nodeValue = was;     // (only if nothing has rewritten it since)
+    }
+    swapped = [];
+    if (document.title && baseTitle) document.title = baseTitle;
+  }
+  const baseTitle = document.title;
   function fixWordsIn(root) {
     if (!machineRules || !root) return;
     if (root.nodeType === 3) { if (!skipped(root.parentElement)) fixText(root); return; }
@@ -622,6 +639,8 @@
   function setMachine(kind, roots, skip) {
     const rules = MACHINE_WORDS[kind] || null;
     if (rules === machineRules) return;
+    if (machineObs) { machineObs.disconnect(); machineObs = null; }
+    if (machineRules) unfixWords();                 // (was another machine's words — back to the Pi's first)
     machineRules = rules; machineSkip = skip || '';
     document.documentElement.dataset.machine = kind || 'pi';
     { const o = document.querySelector('#sleepMode option[value="saver"]'); if (o) { o.hidden = o.disabled = kind !== 'wyse'; } }   // (screen saver: Wyse only for now)
@@ -906,7 +925,7 @@
     }
   }
 
-  let keyNonce = null;
+  let keyNonce = null, lastDeviceId = null;
   async function login(user, pass, again) {
     const used = nonce;
     const r = await request({ cmd: 'auth', user, mac: await hmacHex(pass, used + ':' + user) });
@@ -919,6 +938,12 @@
   $('connectBtn').onclick = async () => {
     try {
       device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
+      if (device.id !== lastDeviceId) {
+        // A different slideshow from last time (the work Pi after the Wyse, say): nothing from the other one
+        // is carried over — its password, its upload key or its settings
+        creds = null; keyNonce = null; pptUnlocked = null; remembered = null; cfg = null; lastTag = null; lastSettings = null;
+        lastDeviceId = device.id;
+      }
       device.addEventListener('gattserverdisconnected', onDisconnected);
       wantConnected = true;
       await openLink();
@@ -961,10 +986,13 @@
 
   // Log-ins are kept per slideshow (the Pi and the Wyse can have different passwords). The first time a
   // slideshow is used, the log-in saved before this (one for all) is offered.
-  const credKey = () => 'slideshowRemote' + (WIFI_MODE ? '@' + location.host : device && device.name ? ':' + device.name : '');
+  // (Kept by the Bluetooth device's own id, so two slideshows with the same name — "Slideshow" — still keep
+  // their own log-ins; a log-in saved before that, by name, is still found)
+  const credKey = () => 'slideshowRemote' + (WIFI_MODE ? '@' + location.host : device && device.id ? '#' + device.id : device && device.name ? ':' + device.name : '');
+  const nameKey = () => !WIFI_MODE && device && device.name ? 'slideshowRemote:' + device.name : null;
   function loadCreds() {
     try {
-      const own = localStorage.getItem(credKey());
+      const own = localStorage.getItem(credKey()) || (nameKey() && localStorage.getItem(nameKey()));
       return JSON.parse(own || localStorage.getItem('slideshowRemote') || '{}');
     } catch (e) { return {}; }
   }
