@@ -264,6 +264,10 @@
     <div class="row"><label for="seconds">Seconds per slide</label><input type="number" id="seconds" min="1" max="3600" data-key="seconds"></div>
     <div class="row"><label for="loop">Loop back to first slide</label><label class="switch"><input type="checkbox" id="loop" data-key="loop"><span></span></label></div>
     <div class="row"><label for="progress">Progress bar</label><label class="switch"><input type="checkbox" id="progress" data-key="progress"><span></span></label></div>
+    <div class="sub" style="margin-top:6px">Tour times (for slides with EARLY / LATE / NIGHT in their notes):</div>
+    <div class="row"><label for="tourEarly">Early</label><input type="text" id="tourEarly" data-key="tourEarly" placeholder="07:00-15:00" style="width:9em"></div>
+    <div class="row"><label for="tourLate">Late</label><input type="text" id="tourLate" data-key="tourLate" placeholder="15:00-23:00" style="width:9em"></div>
+    <div class="row"><label for="tourNight">Night</label><input type="text" id="tourNight" data-key="tourNight" placeholder="23:00-07:00" style="width:9em"></div>
   </div>
 
   <div class="card">
@@ -395,6 +399,9 @@
     </div>
     <div class="field"><label for="vidGpu">Graphics memory limit</label>
       <select id="vidGpu"><option value="normal">Normal</option><option value="low">Low (if the screen freezes) — restarts the screen</option></select></div>
+    <div class="field" id="vidEngineRow" hidden><label for="vidEngine">What shows the slideshow</label>
+      <select id="vidEngine"><option value="player">Light player (recommended — far less memory and processor)</option><option value="browser">Web browser (as before) — restarts the screen</option></select></div>
+    <div class="sub" id="vidEngineSub" hidden style="margin:-4px 0 10px">The light player shows each slide as a ready-made picture with the clock, news banner and the rest drawn on top. Choose Web browser to go back to the old way; it's also used by itself for a PowerPoint that isn't ready as pictures yet.</div>
     <div class="field"><label for="vidDraw">Drawing the slides</label>
       <select id="vidDraw"><option value="chip">Graphics chip</option><option value="processor">Processor (smoother news banner?) — restarts the screen</option></select></div>
     <div class="sub" style="margin:-4px 0 10px">Processor: the slides are drawn in the background, so the banner shouldn't pause at each slide change. A little more work for the processor.</div>
@@ -1061,7 +1068,8 @@
     vid = v || null;
     if (!v) { $('vidKeepBar').classList.remove('show'); return; }
     badge('videoBadge', { '720': '720p', '1080': '1080p', auto: 'Auto' }[v.res] || '');
-    if (!vidBusy) { $('vidRes').value = v.res; $('vidGpu').value = v.gpu; $('vidDraw').value = v.draw || 'chip'; }
+    if (!vidBusy) { $('vidRes').value = v.res; $('vidGpu').value = v.gpu; $('vidDraw').value = v.draw || 'chip'; if (v.engine) $('vidEngine').value = v.engine; }
+    $('vidEngineRow').hidden = $('vidEngineSub').hidden = !v.engine;
     if (!vidBusy) $('vidTv').checked = !!v.tv;
     // (a Wyse can't switch the TV on/off — DisplayPort has no TV control)
     const tvRow = $('vidTv').closest('.row');
@@ -1094,6 +1102,8 @@
   $('vidRes').onchange = () => videoCmd({ cmd: 'videoSet', video: { res: $('vidRes').value } });   // (the Keep box explains)
   $('vidGpu').onchange = () => videoCmd({ cmd: 'videoSet', video: { gpu: $('vidGpu').value } },
     '✓ Memory limit set — the screen restarts');
+  $('vidEngine').onchange = () => videoCmd({ cmd: 'videoSet', video: { engine: $('vidEngine').value } },
+    $('vidEngine').value === 'player' ? '✓ The light player shows the slideshow now — the screen restarts' : '✓ The web browser shows the slideshow again — the screen restarts');
   $('vidDraw').onchange = () => videoCmd({ cmd: 'videoSet', video: { draw: $('vidDraw').value } },
     $('vidDraw').value === 'processor' ? '✓ The processor draws the slides now — the screen restarts' : '✓ The graphics chip draws the slides again — the screen restarts');
   $('vidTv').onchange = () => videoCmd({ cmd: 'videoSet', video: { tv: $('vidTv').checked } },
@@ -1252,7 +1262,7 @@
 
   document.querySelectorAll('[data-key]').forEach(el => {
     const key = el.dataset.key;
-    const read = () => el.type === 'checkbox' ? el.checked : (el.tagName === 'SELECT' || el.type === 'time') ? el.value : Number(el.value);
+    const read = () => el.type === 'checkbox' ? el.checked : (el.tagName === 'SELECT' || el.type === 'time' || el.type === 'text') ? el.value.trim() : Number(el.value);
     if (el.type === 'range') {
       el.addEventListener('input', () => {
         $(el.id + 'Val').textContent = key === 'edgeMargin' && +el.value === 0 ? 'Off' : el.value + (key === 'volume' ? '' : '%');
