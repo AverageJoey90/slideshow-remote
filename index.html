@@ -179,7 +179,7 @@
   .rb-bar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.1); overflow: hidden; }
   .rb-bar i { display: block; height: 100%; width: 0; border-radius: 6px; transition: width .5s; }
   .rb-ticks { position: relative; height: 14px; font-size: 11px; opacity: .55; margin-top: 3px; }
-  .rb-ticks span { position: absolute; top: 0; }
+  .rb-ticks span { position: absolute; top: 0; white-space: nowrap; }
   .rb-ticks span:nth-child(1) { left: 0; } .rb-ticks span:nth-child(2) { left: 50%; transform: translateX(-50%); }
   .rb-ticks span:nth-child(3) { right: 0; }
   .rb-state { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 14px; }
@@ -1754,12 +1754,13 @@
   function openFold(el) { const c = el.closest('.card.fold'); if (c && !c.classList.contains('open')) c.querySelector(':scope > h2').click(); }
 
   // ---------- Radio buffer (what the TV's radio has in hand) ----------
-  // (the cushion's size comes from the slideshow: 60 s on the work Pi, 120 s on the Wyse; it tops up below half)
+  // (the cushion's size, and where it starts topping up, come from the slideshow: 60 s / 30 on the work Pi,
+  //  180 s / 120 on the Wyse; a slideshow that doesn't say where tops up below half)
   const RB_LOOK = {
     collect: ['#4c9dff', (a, t) => 'Collecting the buffer — ' + a + ' s of ' + t + ', the radio starts at ' + t],
     slow: ['#f5b942', (a, t) => 'Playing 1.5% slower to build it back up to ' + t + ' (same pitch)'],
     full: ['#4cd964', (a, t) => 'Full — playing normally, ' + t + ' s behind live'],
-    ok: ['#4cd964', (a, t) => 'Playing normally — tops up if it drops below ' + Math.round(t / 2)],
+    ok: ['#4cd964', (a, t, low) => 'Playing normally — tops up if it drops below ' + low],
     out: ['#ff6b6b', () => 'Ran out — waiting for 8 s before carrying on'],
     stopped: ['#888', () => 'Radio off'],
   };
@@ -1770,16 +1771,17 @@
     $('rbRow').hidden = !b;                         // (only with up-to-date software)
     $('rbBox').hidden = !b || !b.on || !running;
     if (!b) return;
-    const t = b.target > 0 ? b.target | 0 : 60;
+    const t = b.target > 0 ? b.target | 0 : 60, low = b.low > 0 ? b.low | 0 : Math.round(t / 2);
     $('rbLabel').textContent = 'Radio buffer (' + (t % 60 ? t + '-second' : t === 60 ? '60-second' : t / 60 + '-minute') + ' cushion)';
     $('rbOf').textContent = 'of ' + t; $('rbTopTick').textContent = t + ' s';
-    $('rbLowTick').textContent = Math.round(t / 2) + ' (tops up below)';
+    $('rbLowTick').textContent = low + ' (tops up below)';
+    $('rbLowTick').style.left = (low / t * 100) + '%';
     if (!b.on) return;
     const [col, text] = RB_LOOK[b.state] || RB_LOOK.stopped, a = Math.max(0, b.ahead | 0);
     $('rbAhead').textContent = (a > t ? t + '+' : a) + ' s';
     $('rbFill').style.width = Math.min(100, a / t * 100) + '%';
     $('rbFill').style.background = col; $('rbDot').style.background = col;
-    $('rbText').textContent = text(a, t);
+    $('rbText').textContent = text(a, t, low);
     $('rbHour').textContent = 'Last hour: ' + (b.gaps ? b.gaps + (b.gaps === 1 ? ' gap' : ' gaps') : 'no gaps') +
       (b.covered ? ' · ' + b.covered + (b.covered === 1 ? ' Wi-Fi drop' : ' Wi-Fi drops') + ' covered by the buffer' : '');
   }
