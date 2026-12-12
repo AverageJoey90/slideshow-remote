@@ -249,11 +249,11 @@
     <div class="row"><label for="radioOn">Radio playing</label><label class="switch"><input type="checkbox" id="radioOn"><span></span></label></div>
     <div class="row"><label for="volume">Volume</label><input type="range" id="volume" min="0" max="100" step="1" data-key="volume"><span class="val" id="volumeVal"></span></div>
     <div class="row"><label for="autoRadio">Start radio automatically</label><label class="switch"><input type="checkbox" id="autoRadio" data-key="autoRadio"><span></span></label></div>
-    <div class="row" id="rbRow" hidden><label for="radioBuffer">Radio buffer (60-second cushion)</label><label class="switch"><input type="checkbox" id="radioBuffer" data-key="radioBuffer"><span></span></label></div>
+    <div class="row" id="rbRow" hidden><label for="radioBuffer" id="rbLabel">Radio buffer (60-second cushion)</label><label class="switch"><input type="checkbox" id="radioBuffer" data-key="radioBuffer"><span></span></label></div>
     <div class="rb-box" id="rbBox" hidden>
-      <div class="rb-top"><span>In hand</span><b><span id="rbAhead">0 s</span> <span style="opacity:.6;font-weight:500">of 60</span></b></div>
+      <div class="rb-top"><span>In hand</span><b><span id="rbAhead">0 s</span> <span style="opacity:.6;font-weight:500" id="rbOf">of 60</span></b></div>
       <div class="rb-bar"><i id="rbFill"></i></div>
-      <div class="rb-ticks"><span>0</span><span>30 (tops up below)</span><span>60 s</span></div>
+      <div class="rb-ticks"><span>0</span><span id="rbLowTick">30 (tops up below)</span><span id="rbTopTick">60 s</span></div>
       <div class="rb-state"><span class="d" id="rbDot"></span><span id="rbText">—</span></div>
       <div class="rb-hour" id="rbHour"></div>
     </div>
@@ -1754,11 +1754,12 @@
   function openFold(el) { const c = el.closest('.card.fold'); if (c && !c.classList.contains('open')) c.querySelector(':scope > h2').click(); }
 
   // ---------- Radio buffer (what the TV's radio has in hand) ----------
+  // (the cushion's size comes from the slideshow: 60 s on the work Pi, 120 s on the Wyse; it tops up below half)
   const RB_LOOK = {
-    collect: ['#4c9dff', a => 'Collecting the buffer — ' + a + ' s of 60, the radio starts at 60'],
-    slow: ['#f5b942', () => 'Playing 1.5% slower to build it back up to 60 (same pitch)'],
-    full: ['#4cd964', () => 'Full — playing normally, 60 s behind live'],
-    ok: ['#4cd964', () => 'Playing normally — tops up if it drops below 30'],
+    collect: ['#4c9dff', (a, t) => 'Collecting the buffer — ' + a + ' s of ' + t + ', the radio starts at ' + t],
+    slow: ['#f5b942', (a, t) => 'Playing 1.5% slower to build it back up to ' + t + ' (same pitch)'],
+    full: ['#4cd964', (a, t) => 'Full — playing normally, ' + t + ' s behind live'],
+    ok: ['#4cd964', (a, t) => 'Playing normally — tops up if it drops below ' + Math.round(t / 2)],
     out: ['#ff6b6b', () => 'Ran out — waiting for 8 s before carrying on'],
     stopped: ['#888', () => 'Radio off'],
   };
@@ -1766,14 +1767,19 @@
   const BUF_KIND = { collect: 'bad', out: 'bad', slow: 'amber', full: 'good', ok: 'good' };
   function showRadioBuffer(b, running) {
     badge('bufBadge', b && b.on && running && BUF_KIND[b.state] ? 'Buffer' : '', b && BUF_KIND[b.state]);
-    $('rbRow').hidden = !b;                         // (only on the Pi, with up-to-date software)
+    $('rbRow').hidden = !b;                         // (only with up-to-date software)
     $('rbBox').hidden = !b || !b.on || !running;
-    if (!b || !b.on) return;
+    if (!b) return;
+    const t = b.target > 0 ? b.target | 0 : 60;
+    $('rbLabel').textContent = 'Radio buffer (' + (t % 60 ? t + '-second' : t === 60 ? '60-second' : t / 60 + '-minute') + ' cushion)';
+    $('rbOf').textContent = 'of ' + t; $('rbTopTick').textContent = t + ' s';
+    $('rbLowTick').textContent = Math.round(t / 2) + ' (tops up below)';
+    if (!b.on) return;
     const [col, text] = RB_LOOK[b.state] || RB_LOOK.stopped, a = Math.max(0, b.ahead | 0);
-    $('rbAhead').textContent = (a > 60 ? '60+' : a) + ' s';
-    $('rbFill').style.width = Math.min(100, a / 60 * 100) + '%';
+    $('rbAhead').textContent = (a > t ? t + '+' : a) + ' s';
+    $('rbFill').style.width = Math.min(100, a / t * 100) + '%';
     $('rbFill').style.background = col; $('rbDot').style.background = col;
-    $('rbText').textContent = text(a);
+    $('rbText').textContent = text(a, t);
     $('rbHour').textContent = 'Last hour: ' + (b.gaps ? b.gaps + (b.gaps === 1 ? ' gap' : ' gaps') : 'no gaps') +
       (b.covered ? ' · ' + b.covered + (b.covered === 1 ? ' Wi-Fi drop' : ' Wi-Fi drops') + ' covered by the buffer' : '');
   }
