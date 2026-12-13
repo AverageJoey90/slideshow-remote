@@ -231,6 +231,9 @@
 
 <!-- Remote -->
 <section id="vMain" hidden>
+  <div class="warn" id="wifiLeftBar" hidden style="border-color:#4c9dff55;background:#4c9dff18;color:inherit">
+    <span id="wifiLeftText"></span>
+    <button class="ghost" id="wifiLeftMore" type="button" style="display:block;width:100%;margin-top:8px">Keep the Wi-Fi on — another 10 minutes</button></div>
   <div class="warn" id="notRunning" hidden><span id="nrText"></span>
     <button class="ghost" id="restartScreen" type="button" hidden style="display:block;width:100%;margin-top:10px">Restart the slideshow screen</button></div>
   <div class="health" id="piHealth" hidden></div>
@@ -455,7 +458,7 @@
     <div id="wifiSaved" style="margin-top:12px"></div>
     <div id="hsBox">
       <div class="kv"><span>The slideshow's own Wi-Fi</span></div>
-      <div class="row"><label for="keepOn">Keep it on all the time when <span id="keepWhen">a USB Wi-Fi adapter</span> or the network cable is plugged in — use this remote over Wi-Fi at <b>http://10.42.0.1</b></label>
+      <div class="row" id="keepRow"><label for="keepOn">Keep it on all the time when <span id="keepWhen">a USB Wi-Fi adapter</span> or the network cable is plugged in — use this remote over Wi-Fi at <b>http://10.42.0.1</b></label>
         <label class="switch"><input type="checkbox" id="keepOn"><span></span></label></div>
       <div class="sub" id="keepText" style="margin:2px 0 10px"></div>
       <div id="hsInfo"></div>
@@ -1907,6 +1910,26 @@
   const bars = sig => '<span class="bars">' + [20, 45, 65, 85].map(t => `<i class="${sig >= t ? 'on' : ''}"></i>`).join('') + '</span>';
   const kv = (k, v, cls) => `<div class="kv"><span>${k}</span><span class="${cls || ''}">${v}</span></div>`;
 
+  // Using the remote over the slideshow's own Wi-Fi: that Wi-Fi switches itself off after 10 minutes with
+  // nothing happening (30 at most), so the time left is shown at the top with a button for 10 more minutes
+  function showWifiLeft(hs) {
+    const on = WIFI_MODE && hs && hs.active && !hs.persistent;
+    $('wifiLeftBar').hidden = !on;
+    if (!on) return;
+    const m = Math.max(0, Math.ceil((hs.left || 0) / 60));
+    $('wifiLeftText').innerHTML = '📶 You\'re on the slideshow\'s own Wi-Fi — it switches off in <b>' + m + ' minute' + (m === 1 ? '' : 's') +
+      '</b> unless it\'s kept on. After that, connect with Bluetooth, or turn it on again from a phone.';
+  }
+  async function moreWifi() {
+    try {
+      const r = await request({ cmd: 'hotspotStart' });
+      if (r.ok) { showWifi(r.wifi); say('✓ The slideshow\'s Wi-Fi stays on for another 10 minutes'); }
+      else say(r.msg || r.error, true);
+    } catch (e) { say('Connection lost', true); }
+  }
+  $('wifiLeftMore').onclick = moreWifi;
+  if (WIFI_MODE) setInterval(() => { if (!$('vMain').hidden) loadWifi(); }, 60000);
+
   async function loadWifi() {
     try {
       const r = await request({ cmd: 'wifiStatus' });
@@ -1936,6 +1959,9 @@
     const hs = w.hotspot;
     $('wifiScanBtn').disabled = !w.hasWifi || !!(hs && hs.active && (w.adapters || []).length < 2);
     if (document.activeElement !== $('keepOn')) $('keepOn').checked = !!w.keepOn;
+    // (the Wyse has no "kept on all the time": its Wi-Fi is on for 10 minutes at a time instead)
+    $('keepRow').hidden = $('keepText').hidden = w.keepAvailable === false;
+    showWifiLeft(hs);
     const wyse = document.documentElement.dataset.machine === 'wyse', two = (w.adapters || []).length > 1;
     $('keepWhen').textContent = wyse ? 'a second Wi-Fi adapter' : 'a USB Wi-Fi adapter';
     $('hsTwo').textContent = wyse ? 'With two Wi-Fi adapters plugged in, one keeps the internet and the other does this — nothing drops off.'
@@ -1964,7 +1990,9 @@
         `<a class="btnlink" href="${esc(hs.url)}" target="_blank" rel="noopener">Open the upload page</a>` +
         '<div class="hint" style="margin-top:0">Signs you in automatically. Bookmark the page it opens (<b>http://10.42.0.1</b>) — the bookmark works every time fast upload is on, from any phone or computer (sign in with the remote\'s user name and password).</div>' +
         kv('Back to normal Wi-Fi in', Math.floor(hs.left / 60) + ':' + pad(hs.left % 60) + (hs.phone ? '' : ' (if no one joins)')) +
+        `<button class="ghost" id="hsMore" type="button" style="width:100%;margin:6px 0 0">Keep it on — another 10 minutes</button>` +
         `<button class="ghost" id="hsCodes" type="button" style="width:100%;margin:6px 0 8px">${hs.codes ? 'Hide' : 'Show'} the join codes on the slideshow screen</button>`;
+      $('hsMore').onclick = moreWifi;
       $('hsCodes').onclick = async () => {
         try { const r = await request({ cmd: 'hotspotCodes', show: !hs.codes }); if (r.ok) showWifi(r.wifi); } catch (e) { say('Connection lost', true); }
       };
