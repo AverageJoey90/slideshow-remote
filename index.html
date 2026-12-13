@@ -206,6 +206,7 @@
   <div class="card center">
     <p style="margin-top:0">Stand near the slideshow screen, then choose how to connect.</p>
     <button class="big" id="connectBtn" type="button">Connect via Bluetooth</button>
+    <button class="ghost" id="connectAll" type="button" style="width:100%;margin-top:8px;font-size:14px">Can't see it? Show every Bluetooth device nearby</button>
     <div class="hint" id="noBt" hidden>
       This browser can't use Bluetooth.<br>
       <b>iPhone / iPad:</b> open this page in the free <b>Bluefy</b> app (App Store) — or use Wi-Fi below.<br>
@@ -905,9 +906,16 @@
     throw Object.assign(new Error(r.error), { reply: r });
   }
 
-  $('connectBtn').onclick = async () => {
+  // Finding the slideshow: by its remote service (how phones find it), or by its name ("Slideshow…" — some
+  // computers only see the name). "Show every Bluetooth device" lists everything the computer can hear: if
+  // the slideshow isn't in that list either, the computer can't hear it at all (too far away, or its
+  // Bluetooth is off / not allowed for the browser) — nothing the remote can change.
+  $('connectAll').onclick = () => connectBt(true);
+  $('connectBtn').onclick = () => connectBt(false);
+  async function connectBt(all) {
     try {
-      device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
+      device = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] }
+        : { filters: [{ services: [SVC] }, { namePrefix: 'Slideshow' }, { namePrefix: 'Slidesho' }], optionalServices: [SVC] });
       if (device.id !== lastDeviceId) {
         // A different slideshow from last time (the work Pi after the Wyse, say): nothing from the other one
         // is carried over — its password, its upload key or its settings
@@ -925,13 +933,15 @@
       view('vLogin');
     } catch (e) {
       conn('Not connected');
-      if (e.name !== 'NotFoundError')                                                       // (NotFoundError = chooser cancelled)
-        say(/disconnected|GATT|NetworkError/i.test((e.message || '') + e.name)
+      if (!(e.name === 'NotFoundError' && /cancel/i.test(e.message || '')))                 // (chooser cancelled: nothing to say)
+        say(e.name === 'NotFoundError' || /No Services/i.test(e.message || '')
+          ? 'That device isn\'t a slideshow — pick the one called "Slideshow" (or your slideshow\'s name)'
+          : /disconnected|GATT|NetworkError/i.test((e.message || '') + e.name)
           ? 'The slideshow\'s Bluetooth dropped while connecting (tried 3 times). Tap Connect again — on a PC, if it keeps happening, ' +
             'remove "Slideshow" from Windows Settings → Bluetooth & devices first.'
           : 'Could not connect: ' + (e.message || e), true);
     }
-  };
+  }
 
   // One log-in at a time (Enter + a tap, or a double tap, used to send two — the second used up the
   // same one-time code and showed "Wrong user name or password" even though the first had worked)
@@ -2130,12 +2140,12 @@
         view('vLogin');
       } catch (e) {
         conn('Not connected'); view('vConnect');
-        $('connectBtn').hidden = true;
+        $('connectBtn').hidden = true; $('connectAll').hidden = true;
         $('noBt').hidden = false;
         $('noBt').innerHTML = 'Can\'t reach the slideshow. Is this phone or computer on the slideshow\'s Wi-Fi? Then reload this page.';
       }
     })();
-  } else if (!navigator.bluetooth) { $('connectBtn').disabled = true; $('noBt').hidden = false; }
+  } else if (!navigator.bluetooth) { $('connectBtn').disabled = true; $('connectAll').hidden = true; $('noBt').hidden = false; }
 })();
 </script>
 </body>
