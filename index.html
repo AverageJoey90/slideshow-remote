@@ -918,7 +918,7 @@
   async function connectBt(all) {
     try {
       device = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [SVC] }
-        : { filters: [{ services: [SVC] }, { namePrefix: 'Slideshow' }, { namePrefix: 'Slidesho' }], optionalServices: [SVC] });
+        : { filters: [{ services: [SVC] }] });
       if (device.id !== lastDeviceId) {
         // A different slideshow from last time (the work Pi after the Wyse, say): nothing from the other one
         // is carried over — its password, its upload key or its settings
