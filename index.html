@@ -302,7 +302,7 @@
     <div class="row"><label for="newsScale">Banner text size</label><input type="range" id="newsScale" min="50" max="200" step="5" data-key="newsScale"><span class="val" id="newsScaleVal"></span></div>
     <div class="row" id="newsWindowRow"><label for="newsWindow">Show a new top story for (minutes)</label><input type="number" id="newsWindow" min="5" max="240" step="5" data-key="newsWindow"></div>
     <div class="row" id="newsSlideRow"><label for="newsSlide">Full-screen breaking news slide</label><label class="switch"><input type="checkbox" id="newsSlide" data-key="newsSlide"><span></span></label></div>
-    <div class="row" id="newsSlideEveryRow"><label for="newsSlideEvery">Show it after every (slides)</label><input type="number" id="newsSlideEvery" min="1" max="20" step="1" data-key="newsSlideEvery"></div>
+    <p class="hint" id="newsSlideHint">When a story breaks, it goes in straight after the slide showing at the time and keeps that place each time round while it's breaking.</p>
     <button class="ghost" id="testBanner" type="button" style="width:100%;margin-top:8px">Test banner (30 seconds)</button>
   </div>
 
@@ -1237,8 +1237,7 @@
     $('newsWindowRow').hidden = cfg.newsMode === 'latest';
     // (breaking news slide: only on a slideshow that has it — the Wyse; on by default)
     $('newsSlideRow').hidden = cfg.newsSlide === undefined;
-    $('newsSlideEveryRow').hidden = cfg.newsSlide === undefined || cfg.newsSlide === false;
-    if (cfg.newsSlide !== undefined && !cfg.newsSlideEvery) $('newsSlideEvery').value = 3;
+    $('newsSlideHint').hidden = cfg.newsSlide === undefined || cfg.newsSlide === false;
     if (!cfg.slideFade) $('slideFade').value = 'fade';
     $('edgeMargin').value = cfg.edgeMargin || 0;
     $('edgeMarginVal').textContent = cfg.edgeMargin ? cfg.edgeMargin + '%' : 'Off';
@@ -1285,7 +1284,7 @@
         change(key, read());
       });
     } else el.addEventListener('change', () => { if (el.type !== 'time' || el.value) change(key, read()); if (key === 'newsMode') $('newsWindowRow').hidden = el.value === 'latest';
-        if (key === 'newsSlide') $('newsSlideEveryRow').hidden = !el.checked; });
+        if (key === 'newsSlide') $('newsSlideHint').hidden = !el.checked; });
   });
 
   function renderNotes() {
