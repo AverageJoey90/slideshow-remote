@@ -307,6 +307,7 @@
       <div class="row" id="newsSlideRow"><label for="newsSlide">BBC breaking news slide</label><label class="switch"><input type="checkbox" id="newsSlide" data-key="newsSlide"><span></span></label></div>
       <div class="row" id="copSlideRow"><label for="copSlide">College of Policing slide</label><label class="switch"><input type="checkbox" id="copSlide" data-key="copSlide"><span></span></label></div>
       <div class="row" id="npccSlideRow"><label for="npccSlide">NPCC slide</label><label class="switch"><input type="checkbox" id="npccSlide" data-key="npccSlide"><span></span></label></div>
+      <div class="row" id="fedSlideRow"><label for="fedSlide">Police Federation slide</label><label class="switch"><input type="checkbox" id="fedSlide" data-key="fedSlide"><span></span></label></div>
       <p class="hint">The slides that are on are spread evenly through the slideshow, once each time round (the breaking news one only while a story is breaking).</p>
       <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Photos</div>
       <div class="row" id="newsNeedPhotoRow"><label for="newsNeedPhoto">Only show a news slide if its photo loads</label><label class="switch"><input type="checkbox" id="newsNeedPhoto" data-key="newsNeedPhoto"><span></span></label></div>
@@ -1247,6 +1248,7 @@
     $('newsSlidesBox').hidden = cfg.newsSlide === undefined;      // (only the Wyse has the news slides)
     $('copSlideRow').hidden = cfg.copSlide === undefined;
     $('npccSlideRow').hidden = cfg.npccSlide === undefined;
+    $('fedSlideRow').hidden = cfg.fedSlide === undefined;
     $('newsNeedPhotoRow').hidden = cfg.newsNeedPhoto === undefined;
     if (!cfg.slideFade) $('slideFade').value = 'fade';
     $('edgeMargin').value = cfg.edgeMargin || 0;
