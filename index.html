@@ -303,6 +303,8 @@
     <div class="row" id="newsWindowRow"><label for="newsWindow">Show a new top story for (minutes)</label><input type="number" id="newsWindow" min="5" max="240" step="5" data-key="newsWindow"></div>
     <div class="row" id="newsSlideRow"><label for="newsSlide">Full-screen breaking news slide</label><label class="switch"><input type="checkbox" id="newsSlide" data-key="newsSlide"><span></span></label></div>
     <p class="hint" id="newsSlideHint">When a story breaks, it goes in straight after the slide showing at the time and keeps that place each time round while it's breaking.</p>
+    <div class="row" id="copSlideRow"><label for="copSlide">College of Policing slide (latest story)</label><label class="switch"><input type="checkbox" id="copSlide" data-key="copSlide"><span></span></label></div>
+    <p class="hint" id="copSlideHint">Their newest story, shown once each time round at the end of the slides.</p>
     <button class="ghost" id="testBanner" type="button" style="width:100%;margin-top:8px">Test banner (30 seconds)</button>
   </div>
 
@@ -1237,6 +1239,7 @@
     $('newsWindowRow').hidden = cfg.newsMode === 'latest';
     // (breaking news slide: only on a slideshow that has it — the Wyse; on by default)
     $('newsSlideRow').hidden = cfg.newsSlide === undefined;
+    $('copSlideRow').hidden = $('copSlideHint').hidden = cfg.copSlide === undefined;      // (only the Wyse has it)
     $('newsSlideHint').hidden = cfg.newsSlide === undefined || cfg.newsSlide === false;
     if (!cfg.slideFade) $('slideFade').value = 'fade';
     $('edgeMargin').value = cfg.edgeMargin || 0;
