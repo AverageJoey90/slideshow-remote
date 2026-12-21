@@ -301,12 +301,17 @@
       <select id="newsMode" data-key="newsMode"><option value="breaking">Breaking news only (new top story)</option><option value="latest">The latest BBC story, all the time</option></select></div>
     <div class="row"><label for="newsScale">Banner text size</label><input type="range" id="newsScale" min="50" max="200" step="5" data-key="newsScale"><span class="val" id="newsScaleVal"></span></div>
     <div class="row" id="newsWindowRow"><label for="newsWindow">Show a new top story for (minutes)</label><input type="number" id="newsWindow" min="5" max="240" step="5" data-key="newsWindow"></div>
-    <div class="row" id="newsSlideRow"><label for="newsSlide">Full-screen breaking news slide</label><label class="switch"><input type="checkbox" id="newsSlide" data-key="newsSlide"><span></span></label></div>
-    <p class="hint" id="newsSlideHint">When a story breaks, it goes in straight after the slide showing at the time and keeps that place each time round while it's breaking.</p>
-    <div class="row" id="copSlideRow"><label for="copSlide">College of Policing slide (latest story)</label><label class="switch"><input type="checkbox" id="copSlide" data-key="copSlide"><span></span></label></div>
-    <div class="row" id="npccSlideRow"><label for="npccSlide">NPCC slide (latest story)</label><label class="switch"><input type="checkbox" id="npccSlide" data-key="npccSlide"><span></span></label></div>
-    <p class="hint" id="copSlideHint">Each one's newest story, shown once each time round at the end of the slides. A news slide whose photo can't be loaded isn't shown.</p>
     <button class="ghost" id="testBanner" type="button" style="width:100%;margin-top:8px">Test banner (30 seconds)</button>
+    <div id="newsSlidesBox">
+      <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">News slides</div>
+      <div class="row" id="newsSlideRow"><label for="newsSlide">BBC breaking news slide</label><label class="switch"><input type="checkbox" id="newsSlide" data-key="newsSlide"><span></span></label></div>
+      <div class="row" id="copSlideRow"><label for="copSlide">College of Policing slide</label><label class="switch"><input type="checkbox" id="copSlide" data-key="copSlide"><span></span></label></div>
+      <div class="row" id="npccSlideRow"><label for="npccSlide">NPCC slide</label><label class="switch"><input type="checkbox" id="npccSlide" data-key="npccSlide"><span></span></label></div>
+      <p class="hint">The slides that are on are spread evenly through the slideshow, once each time round (the breaking news one only while a story is breaking).</p>
+      <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Photos</div>
+      <div class="row" id="newsNeedPhotoRow"><label for="newsNeedPhoto">Only show a news slide if its photo loads</label><label class="switch"><input type="checkbox" id="newsNeedPhoto" data-key="newsNeedPhoto"><span></span></label></div>
+      <p class="hint">Off: a slide whose photo can't be loaded is still shown, on a plain background.</p>
+    </div>
   </div>
 
   <div class="card fold" id="sleepCard">
@@ -1239,10 +1244,10 @@
     if (!cfg.newsScale) $('newsScale').value = 100;
     $('newsWindowRow').hidden = cfg.newsMode === 'latest';
     // (breaking news slide: only on a slideshow that has it — the Wyse; on by default)
-    $('newsSlideRow').hidden = cfg.newsSlide === undefined;
-    $('copSlideRow').hidden = $('copSlideHint').hidden = cfg.copSlide === undefined;
-    $('npccSlideRow').hidden = cfg.npccSlide === undefined;      // (only the Wyse has it)
-    $('newsSlideHint').hidden = cfg.newsSlide === undefined || cfg.newsSlide === false;
+    $('newsSlidesBox').hidden = cfg.newsSlide === undefined;      // (only the Wyse has the news slides)
+    $('copSlideRow').hidden = cfg.copSlide === undefined;
+    $('npccSlideRow').hidden = cfg.npccSlide === undefined;
+    $('newsNeedPhotoRow').hidden = cfg.newsNeedPhoto === undefined;
     if (!cfg.slideFade) $('slideFade').value = 'fade';
     $('edgeMargin').value = cfg.edgeMargin || 0;
     $('edgeMarginVal').textContent = cfg.edgeMargin ? cfg.edgeMargin + '%' : 'Off';
@@ -1289,7 +1294,7 @@
         change(key, read());
       });
     } else el.addEventListener('change', () => { if (el.type !== 'time' || el.value) change(key, read()); if (key === 'newsMode') $('newsWindowRow').hidden = el.value === 'latest';
-        if (key === 'newsSlide') $('newsSlideHint').hidden = !el.checked; });
+      });
   });
 
   function renderNotes() {
