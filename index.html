@@ -313,6 +313,8 @@
       <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Photos</div>
       <div class="row" id="newsNeedPhotoRow"><label for="newsNeedPhoto">Only show a news slide if its photo loads</label><label class="switch"><input type="checkbox" id="newsNeedPhoto" data-key="newsNeedPhoto"><span></span></label></div>
       <p class="hint">Off: a slide whose photo can't be loaded is still shown, on a plain background.</p>
+      <div class="row" id="newsPhotoFallbackRow"><label for="newsPhotoFallback">No photo on the latest story? Use the next newest that has one</label><label class="switch"><input type="checkbox" id="newsPhotoFallback" data-key="newsPhotoFallback"><span></span></label></div>
+      <p class="hint">College of Policing, NPCC and both Federation slides (not breaking news). Looks back up to 3 stories.</p>
     </div>
   </div>
 
@@ -1252,6 +1254,7 @@
     $('fedSlideRow').hidden = cfg.fedSlide === undefined;
     $('asfSlideRow').hidden = cfg.asfSlide === undefined;
     $('newsNeedPhotoRow').hidden = cfg.newsNeedPhoto === undefined;
+    $('newsPhotoFallbackRow').hidden = cfg.newsPhotoFallback === undefined;
     if (!cfg.slideFade) $('slideFade').value = 'fade';
     $('edgeMargin').value = cfg.edgeMargin || 0;
     $('edgeMarginVal').textContent = cfg.edgeMargin ? cfg.edgeMargin + '%' : 'Off';
