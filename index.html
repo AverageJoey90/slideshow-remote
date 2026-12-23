@@ -1763,10 +1763,10 @@
 
   // ---------- Radio buffer (what the TV's radio has in hand) ----------
   // (the cushion's size, and where it starts topping up, come from the slideshow: 60 s / 30 on the work Pi,
-  //  180 s / 120 on the Wyse; a slideshow that doesn't say where tops up below half)
+  //  300 s / 240 on the Wyse; a slideshow that doesn't say where tops up below half)
   const RB_LOOK = {
     collect: ['#4c9dff', (a, t) => 'Collecting the buffer — ' + a + ' s of ' + t + ', the radio starts at ' + t],
-    slow: ['#f5b942', (a, t) => 'Playing 1.5% slower to build it back up to ' + t + ' (same pitch)'],
+    slow: ['#f5b942', (a, t) => 'Playing 1.5% slower to build it back up to ' + t],
     full: ['#4cd964', (a, t) => 'Full — playing normally, ' + t + ' s behind live'],
     ok: ['#4cd964', (a, t, low) => 'Playing normally — tops up if it drops below ' + low],
     out: ['#ff6b6b', () => 'Ran out — waiting for 8 s before carrying on'],
