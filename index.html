@@ -310,6 +310,12 @@
       <div class="row" id="fedSlideRow"><label for="fedSlide">Police Federation slide</label><label class="switch"><input type="checkbox" id="fedSlide" data-key="fedSlide"><span></span></label></div>
       <div class="row" id="asfSlideRow"><label for="asfSlide">Avon &amp; Somerset Federation slide</label><label class="switch"><input type="checkbox" id="asfSlide" data-key="asfSlide"><span></span></label></div>
       <p class="hint">The slides that are on are spread evenly through the slideshow, once each time round (the breaking news one only while a story is breaking, and Avon &amp; Somerset's only while their latest story is under 2 weeks old).</p>
+      <div id="utilBox">
+        <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Utility incidents</div>
+        <div class="row"><label for="utilSlide">Power cut, water and gas slides</label><label class="switch"><input type="checkbox" id="utilSlide" data-key="utilSlide"><span></span></label></div>
+        <div class="field" style="margin-top:6px"><label for="utilAreas">Postcode areas</label><input type="text" id="utilAreas" data-key="utilAreas" maxlength="120" autocapitalize="characters" autocomplete="off" placeholder="BS3, BS4, BS13, BS14"></div>
+        <p class="hint">Only shown while there's an incident in those areas: one slide for each company. Letters alone, like BS, mean every postcode starting with them.</p>
+      </div>
       <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Photos</div>
       <div class="row" id="newsNeedPhotoRow"><label for="newsNeedPhoto">Only show a news slide if its photo loads</label><label class="switch"><input type="checkbox" id="newsNeedPhoto" data-key="newsNeedPhoto"><span></span></label></div>
       <p class="hint">Off: a slide whose photo can't be loaded is still shown, on a plain background.</p>
@@ -1255,6 +1261,7 @@
     $('npccSlideRow').hidden = cfg.npccSlide === undefined;
     $('fedSlideRow').hidden = cfg.fedSlide === undefined;
     $('asfSlideRow').hidden = cfg.asfSlide === undefined;
+    $('utilBox').hidden = cfg.utilSlide === undefined;
     $('newsNeedPhotoRow').hidden = cfg.newsNeedPhoto === undefined;
     $('newsPhotoFallbackRow').hidden = cfg.newsPhotoFallback === undefined;
     $('copBrandedBgRow').hidden = cfg.copBrandedBg === undefined;
@@ -1297,6 +1304,15 @@
 
   document.querySelectorAll('[data-key]').forEach(el => {
     const key = el.dataset.key;
+    if (key === 'utilAreas') {        // (tidied to "BS3, BS4"; anything that isn't a postcode area puts the old ones back)
+      el.addEventListener('change', () => {
+        const a = [...new Set(el.value.toUpperCase().match(/[A-Z0-9]+/g) || [])];
+        const ok = a.length && a.length <= 20 && a.every(x => /^[A-Z]{1,2}(\d[A-Z\d]?)?$/.test(x));
+        if (ok) change(key, a.join(', '));
+        el.value = (cfg && cfg.utilAreas) || '';
+      });
+      return;
+    }
     const read = () => el.type === 'checkbox' ? el.checked : (el.tagName === 'SELECT' || el.type === 'time' || el.type === 'text') ? el.value.trim() : Number(el.value);
     if (el.type === 'range') {
       el.addEventListener('input', () => {
