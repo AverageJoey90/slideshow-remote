@@ -442,6 +442,17 @@
     <div class="two"><button class="big" id="vidKeepYes" type="button">Keep</button><button class="ghost big" id="vidKeepNo" type="button">Go back</button></div>
   </div>
 
+  <div class="card fold" id="bakCard">
+    <h2>Back up settings</h2>
+    <div class="sub">Saves every setting — slides, notes, news, radio, sleep times, weather and utility areas, and
+      which Wi-Fi adapter has the internet — as one file on this phone. Restore it after a rebuild, or on another
+      slideshow. (Wi-Fi passwords aren't included.)</div>
+    <div class="two" style="margin-top:10px"><button class="ghost big" id="bakSave" type="button">Download backup</button>
+      <button class="ghost big" id="bakLoad" type="button">Restore…</button></div>
+    <input type="file" id="bakFile" accept=".json,application/json" hidden>
+    <div class="sub" id="bakText" style="margin-top:6px"></div>
+  </div>
+
   <div class="card always fold" id="updCard">
     <h2>Software update <span class="fold-badge" id="updBadge"></span></h2>
     <!-- Software update: "Upload Update File" → (uploaded) → "Install Update" → installs and restarts the Pi -->
@@ -2009,7 +2020,9 @@
     } catch (e) { /* connection dropped */ }
   }
 
+  let wifiPickNow = undefined;
   function showWifi(w) {
+    wifiPickNow = w && w.pick;
     wifi = w;
     badge('wifiBadge', w.hasWifi && w.state === 'connected' ? (w.ssid || 'Connected') : w.hasWifi && w.state === 'connecting' ? 'Connecting…' : 'No WIFI',
       w.hasWifi && w.state === 'connected' ? 'good' : w.hasWifi && w.state === 'connecting' ? '' : 'bad');
@@ -2124,6 +2137,60 @@
     $('hsPill').classList.toggle('on', !!hs.active);
     box.classList.toggle('open', hsOpen !== null ? hsOpen : !!WIFI_MODE);
   }
+
+  // ---- Back up / restore settings (a file on the phone; the slideshow checks every value on restore)
+  $('bakSave').onclick = () => {
+    if (!cfg) { say('Not connected to the slideshow yet', true); return; }
+    const kind = document.documentElement.dataset.machine || 'pi', d = new Date();
+    const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const file = { kind: 'slideshow-settings', v: 1, machine: kind, saved: d.toISOString(),
+                   settings: JSON.parse(JSON.stringify(cfg)) };
+    if (wifiPickNow !== undefined) file.wifiPick = wifiPickNow;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
+    a.download = 'Slideshow settings ' + day + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    $('bakText').textContent = 'Saved “' + a.download + '” — ' + Object.keys(file.settings).length + ' settings' +
+      ((file.settings.notes || []).length ? ', ' + file.settings.notes.length + ' notes' : '') + '.';
+  };
+  $('bakLoad').onclick = () => { $('bakFile').value = ''; $('bakFile').click(); };
+  $('bakFile').onchange = async () => {
+    const f = $('bakFile').files[0];
+    if (!f) return;
+    let file;
+    try { file = JSON.parse(await f.text()); } catch (e) { file = null; }
+    if (!file || file.kind !== 'slideshow-settings' || typeof file.settings !== 'object') {
+      $('bakText').textContent = 'That isn\'t a slideshow settings backup.'; return;
+    }
+    const when = file.saved ? new Date(file.saved).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'an unknown date';
+    if (!confirm('Restore the settings saved ' + when + '?\n\nEvery setting in the file replaces the one on the slideshow now (notes included).')) return;
+    $('bakText').textContent = 'Restoring…';
+    const all = file.settings, skipped = [];
+    let done = 0;
+    try {
+      const r = await request({ cmd: 'set', settings: all });
+      if (r && r.ok === false && r.error === 'invalid') throw new Error(r.msg);
+      if (r && r.ok === false) { $('bakText').textContent = 'Couldn\'t restore: ' + (r.msg || r.error); return; }
+      done = Object.keys(all).length;
+    } catch (e) {
+      // one value the slideshow won't take (e.g. a setting from a newer version): the rest one by one
+      for (const k of Object.keys(all)) {
+        try { const r = await request({ cmd: 'set', settings: { [k]: all[k] } }); if (r && r.ok !== false) done++; else skipped.push(k); }
+        catch (e2) { skipped.push(k); }
+      }
+    }
+    let extra = '';
+    if (file.wifiPick !== undefined && document.documentElement.dataset.machine === 'wyse') {
+      try {
+        const r = await request({ cmd: 'wifiAdapter', choice: file.wifiPick });
+        extra = r && r.ok !== false ? ' Wi-Fi adapter choice restored.' : ' (The Wi-Fi adapter in the backup isn\'t plugged in — left on ' + (wifiPickNow === 'auto' ? 'Automatic' : 'the current choice') + '.)';
+      } catch (e) { extra = ''; }
+    }
+    $('bakText').textContent = 'Restored ' + done + ' setting' + (done === 1 ? '' : 's') + '.' +
+      (skipped.length ? ' Not restored (not used by this version): ' + skipped.join(', ') + '.' : '') + extra;
+    say('Settings restored'); setTimeout(refresh, 1500);
+  };
 
   $('wifiAdapter').onchange = async () => {
     try {
