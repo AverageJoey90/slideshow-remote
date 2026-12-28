@@ -213,6 +213,10 @@
   #hsBox.tab #hsBody { padding: 0 12px 12px; } #hsBox.tab:not(.open) #hsBody { display: none; }
   .hs-pill { font-size: 12px; font-weight: 600; color: var(--dim); background: #26314a; border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
   .hs-pill.on { background: rgba(76,217,138,.18); color: var(--ok); }
+  .wkpill { float: right; font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    background: rgba(76,157,255,.15); color: var(--acc); margin: 2px 0 0 8px; }
+  .wkbar { margin-top: 8px; padding: 9px 11px; border-radius: 10px; background: rgba(76,157,255,.12); color: var(--acc); font-size: 14px; }
+  .wkbar b { color: var(--text); } .wkbar span { color: var(--dim); font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -259,6 +263,7 @@
   <div class="health" id="piHealth" hidden></div>
 
   <div class="card">
+    <div class="wkpill" id="wkPill"></div>
     <div class="now" id="pptxName">—</div>
     <div class="sub" id="slideText"></div>
     <div class="controls">
@@ -288,11 +293,8 @@
     <div class="row"><label for="seconds">Seconds per slide</label><input type="number" id="seconds" min="1" max="3600" data-key="seconds"></div>
     <div class="row"><label for="loop">Loop back to first slide</label><label class="switch"><input type="checkbox" id="loop" data-key="loop"><span></span></label></div>
     <div class="row"><label for="progress">Progress bar</label><label class="switch"><input type="checkbox" id="progress" data-key="progress"><span></span></label></div>
-    <div class="sub" style="margin-top:6px">Tour times (for slides with EARLY / LATE / NIGHT in their notes):</div>
-    <div class="row"><label for="tourEarly">Early</label><input type="text" id="tourEarly" data-key="tourEarly" placeholder="07:00-15:00" style="width:9em"></div>
-    <div class="row"><label for="tourLate">Late</label><input type="text" id="tourLate" data-key="tourLate" placeholder="15:00-23:00" style="width:9em"></div>
-    <div class="row"><label for="tourNight">Night</label><input type="text" id="tourNight" data-key="tourNight" placeholder="23:00-07:00" style="width:9em"></div>
-  </div>
+    <div class="sub" style="margin-top:12px">4-week rota (for slides with WEEK 1 – WEEK 4 in their PowerPoint notes):</div>
+    <div class="wkbar" id="wkBar"></div>
 
   <div class="card">
     <h2>Clock, weather &amp; sizes</h2>
@@ -1363,6 +1365,22 @@
     } else el.addEventListener('change', () => { if (el.type !== 'time' || el.value) change(key, read()); if (key === 'newsMode') $('newsWindowRow').hidden = el.value === 'latest';
       });
   });
+
+  // 4-week rota: Week 1 = the week (Mon–Sun) with 1 January 2027 in it, then 1-2-3-4 rolling on — the same
+  // sum as the slideshow's, from the date alone
+  function rotaWeek(d) {
+    const start = Date.UTC(2026, 11, 28), day = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    return ((Math.floor((day - start) / 86400000 / 7) % 4) + 4) % 4 + 1;
+  }
+  function showWeek() {
+    const now = new Date(), w = rotaWeek(now), next = new Date(now);
+    next.setDate(now.getDate() + ((8 - now.getDay()) % 7 || 7));       // next Monday
+    $('wkPill').textContent = 'Week ' + w + ' of 4';
+    $('wkBar').innerHTML = 'This is <b>Week ' + w + '</b> of 4 · Week ' + (w % 4 + 1) + ' starts ' +
+      next.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) +
+      '<br><span>Week 1 is the week with 1 January in it, then 1-2-3-4 rolling on</span>';
+  }
+  showWeek(); setInterval(showWeek, 60000);
 
   function renderNotes() {
     const list = $('noteList'); list.innerHTML = '';
