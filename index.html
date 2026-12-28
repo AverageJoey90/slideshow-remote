@@ -455,7 +455,7 @@
   <div class="card always" id="wifiCard">
     <h2>Wi-Fi <span class="fold-badge" id="wifiBadge"></span><span class="fold-badge" id="hotspotBadge"></span></h2>
     <div id="wifiStatus"><div class="empty">Checking…</div></div>
-    <div class="field" style="margin-top:10px"><label for="wifiAdapter">Wi-Fi adapter to use</label>
+    <div class="field" style="margin-top:10px"><label for="wifiAdapter" id="wifiAdapterLabel">Wi-Fi adapter to use</label>
       <select id="wifiAdapter"><option value="auto">Automatic (USB adapter if plugged in, else built-in)</option>
         <option value="builtin">The Pi's built-in Wi-Fi</option><option value="usb">USB Wi-Fi adapter</option></select>
       <div class="sub" id="adapterText" style="margin-top:4px"></div></div>
@@ -1993,10 +1993,13 @@
     badge('hotspotBadge', w.hotspot && w.hotspot.active ? 'Hotspot On' : '', 'good');
     const state = !w.hasWifi ? ['No Wi-Fi on this Pi', 'bad'] : w.state === 'connected' ? [`Connected to “${esc(w.ssid)}” ${bars(w.signal)}`, 'good']
       : w.state === 'connecting' ? ['Connecting…', ''] : w.state === 'unavailable' ? ['Switched off', 'bad'] : ['Not connected', 'bad'];
+    if (w.pick !== undefined) showAdapters(w);         // (Wyse: a list of its USB adapters and their jobs)
+    else {
     if (document.activeElement !== $('wifiAdapter')) $('wifiAdapter').value = w.choice || 'auto';
     $('adapterText').textContent = !w.adapters || !w.adapters.length ? '' :
       'Plugged in: ' + w.adapters.map(a => a.name + (a.hotspot ? ' (the slideshow\'s own Wi-Fi)' : '')).join(', ') +
       (w.choice === 'usb' && !w.adapters.some(a => a.kind === 'usb') ? ' — no USB adapter found, using the built-in one' : '');
+    }
     $('wifiStatus').innerHTML = kv('Wi-Fi', state[0], state[1]) + (w.adapter && w.state === 'connected' ? kv('Using', esc(w.adapter)) : '') + (w.ip ? kv('Address', esc(w.ip)) : '') +
       kv('Ethernet cable', w.ethernet ? 'Connected' : 'Not connected', w.ethernet ? 'good' : '') +
       kv('Internet', w.internet ? 'Yes' : 'No', w.internet ? 'good' : 'bad') +
@@ -2057,6 +2060,25 @@
     $('fastBtn').textContent = hs && hs.active ? '📶 Wi-Fi is on' + (mins ? ' — ' + mins + ' min left' : '') + ' · how to connect'
                                                : '📶 Turn Wi-Fi On (10 minutes)';
     $('fastBtn').hidden = !w.hasWifi || WIFI_MODE || !!(hs && hs.persistent);
+  }
+
+  // Wyse: no built-in Wi-Fi — the drop-down lists the USB adapters plugged in, each with its signal and job
+  const ROLE = { internet: 'internet', hotspot: 'slideshow\'s own Wi-Fi', bluetooth: 'Bluetooth / stand-in', spare: 'stand-in' };
+  const ROLE_LONG = { hotspot: 'slideshow\'s own Wi-Fi (fast upload)', bluetooth: 'Bluetooth for the remote, and stands in if the internet drops',
+                      spare: 'not used — stands in if the internet drops' };
+  function showAdapters(w) {
+    const sel = $('wifiAdapter'), ads = w.adapters || [];
+    $('wifiAdapterLabel').textContent = 'Wi-Fi adapter for the internet';
+    if (document.activeElement !== sel) {
+      const inet = ads.find(a => a.role === 'internet');
+      sel.innerHTML = `<option value="auto">Automatic — best signal${w.pick === 'auto' && inet ? ' (now ' + esc(inet.label) + ')' : ''}</option>` +
+        ads.map(a => `<option value="${esc(a.dev)}"${a.hotspot ? ' disabled' : ''}>${esc(a.label)}${a.sees ? ' · ' + a.sees + '%' : ''} · now: ${ROLE[a.role]}${a.standIn ? ' (standing in)' : ''}</option>`).join('');
+      sel.value = ads.some(a => a.dev === w.pick) ? w.pick : 'auto';
+    }
+    const two = ads.filter(a => a.combo).length && ads.length === 2 && ads.some(a => a.combo && a.role === 'hotspot');
+    $('adapterText').innerHTML = !ads.length ? 'No Wi-Fi adapter plugged in' :
+      ads.filter(a => a.role !== 'internet').map(a => `${esc(a.label)}: ${ROLE_LONG[a.role]}${a.sees && !a.hotspot ? ' · hears your Wi-Fi at ' + a.sees + '%' : ''}`).join('<br>') +
+      (two ? '<br>(With only two plugged in, fast upload uses the Bluetooth dongle — the remote\'s Bluetooth may drop while it\'s on.)' : '');
   }
 
   $('wifiAdapter').onchange = async () => {
