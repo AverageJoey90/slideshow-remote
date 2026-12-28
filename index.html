@@ -506,7 +506,7 @@
     </div>
     <div id="wifiSaved" style="margin-top:12px"></div>
     <div id="hsBox">
-      <div class="kv" id="hsHead"><span>The slideshow's own Wi-Fi <span class="hs-pill" id="hsPill" hidden></span></span></div>
+      <div class="kv" id="hsHead"><span><span id="hsTitle">The slideshow's own Wi-Fi</span> <span class="hs-pill" id="hsPill" hidden></span></span></div>
       <div id="hsBody">
       <div class="row" id="keepRow"><label for="keepOn">Keep it on all the time when <span id="keepWhen">a USB Wi-Fi adapter</span> or the network cable is plugged in — use this remote over Wi-Fi at <b>http://10.42.0.1</b></label>
         <label class="switch"><input type="checkbox" id="keepOn"><span></span></label></div>
@@ -2086,7 +2086,7 @@
   }
 
   // Wyse: no built-in Wi-Fi — the drop-down lists the USB adapters plugged in, each with its signal and job
-  const TAG = { internet: ['Internet', 'ok'], hotspot: ['Own Wi-Fi', 'acc'], bluetooth: ['Bluetooth', ''], spare: ['Spare', ''] };
+  const TAG = { internet: ['Internet', 'ok'], hotspot: ['Hotspot', 'acc'], bluetooth: ['Bluetooth', ''], spare: ['Spare', ''] };
   const NOTE = { bluetooth: 'Stands in if the internet drops', spare: 'Stands in if the internet drops' };
   const bars4 = (n, col) => '<span class="bars4">' + [1, 30, 55, 75].map((t, k) =>
     `<i style="height:${4 + k * 3}px${n >= t ? ';background:' + col : ''}"></i>`).join('') + '</span>';
@@ -2117,6 +2117,7 @@
     // the slideshow's own Wi-Fi: a tab, folded away unless this phone is on it
     const hs = w.hotspot || {}, box = $('hsBox');
     box.classList.add('tab');
+    $('hsTitle').textContent = 'Hotspot (fast upload)';
     const mins = hs.active && hs.left > 0 ? Math.max(1, Math.ceil(hs.left / 60)) : 0;
     $('hsPill').hidden = false;
     $('hsPill').textContent = hs.active ? (hs.persistent ? 'On' : 'On' + (mins ? ' · ' + mins + ' min left' : '')) : 'Off';
