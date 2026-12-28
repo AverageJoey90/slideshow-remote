@@ -193,6 +193,26 @@
   #hsInfo .kv b { letter-spacing: .04em; }
   a.btnlink { display: block; text-align: center; text-decoration: none; background: var(--acc); color: #fff; font-weight: 600;
     border-radius: 12px; padding: 14px; margin: 8px 0; }
+  /* Wyse: its Wi-Fi adapters listed with their signal and job; the slideshow's own Wi-Fi folded into a tab */
+  .ad-lbl { font-size: 14px; color: var(--dim); margin: 14px 0 6px; }
+  .ad { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #0f1522;
+    border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; margin-bottom: 6px; }
+  .ad.on { border-color: rgba(76,217,138,.55); }
+  .ad b { font-size: 15px; } .ad small { display: block; color: var(--dim); font-size: 12px; } .ad small.n { color: #b9c3d4; margin-top: 2px; }
+  .ad .r { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex: none; }
+  .ad .sig { display: flex; align-items: flex-end; gap: 6px; font-size: 14px; font-weight: 600; } .ad .sig span { min-width: 34px; text-align: right; }
+  .ad .bars4 { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; } .ad .bars4 i { width: 4px; border-radius: 1px; background: #33405a; }
+  .ad-tag { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #26314a; color: var(--dim); }
+  .ad-tag.ok { background: rgba(76,217,138,.18); color: var(--ok); } .ad-tag.acc { background: rgba(76,157,255,.15); color: var(--acc); }
+  #hsBox.tab { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: #141b29; }
+  #hsBox.tab #hsHead { position: relative; border: 0; margin: 0; padding: 12px 36px 12px 12px; cursor: pointer; user-select: none; }
+  #hsBox.tab #hsHead > span { color: var(--text); font-weight: 600; font-size: 15px; }
+  #hsBox.tab #hsHead::after { content: ''; position: absolute; right: 14px; top: 16px; width: 8px; height: 8px;
+    border: solid var(--dim); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #hsBox.tab.open #hsHead::after { transform: rotate(-135deg); top: 20px; }
+  #hsBox.tab #hsBody { padding: 0 12px 12px; } #hsBox.tab:not(.open) #hsBody { display: none; }
+  .hs-pill { font-size: 12px; font-weight: 600; color: var(--dim); background: #26314a; border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+  .hs-pill.on { background: rgba(76,217,138,.18); color: var(--ok); }
 </style>
 </head>
 <body>
@@ -455,6 +475,7 @@
   <div class="card always" id="wifiCard">
     <h2>Wi-Fi <span class="fold-badge" id="wifiBadge"></span><span class="fold-badge" id="hotspotBadge"></span></h2>
     <div id="wifiStatus"><div class="empty">Checking…</div></div>
+    <div id="adList" hidden></div>
     <div class="field" style="margin-top:10px"><label for="wifiAdapter" id="wifiAdapterLabel">Wi-Fi adapter to use</label>
       <select id="wifiAdapter"><option value="auto">Automatic (USB adapter if plugged in, else built-in)</option>
         <option value="builtin">The Pi's built-in Wi-Fi</option><option value="usb">USB Wi-Fi adapter</option></select>
@@ -485,7 +506,8 @@
     </div>
     <div id="wifiSaved" style="margin-top:12px"></div>
     <div id="hsBox">
-      <div class="kv"><span>The slideshow's own Wi-Fi</span></div>
+      <div class="kv" id="hsHead"><span>The slideshow's own Wi-Fi <span class="hs-pill" id="hsPill" hidden></span></span></div>
+      <div id="hsBody">
       <div class="row" id="keepRow"><label for="keepOn">Keep it on all the time when <span id="keepWhen">a USB Wi-Fi adapter</span> or the network cable is plugged in — use this remote over Wi-Fi at <b>http://10.42.0.1</b></label>
         <label class="switch"><input type="checkbox" id="keepOn"><span></span></label></div>
       <div class="sub" id="keepText" style="margin:2px 0 10px"></div>
@@ -496,6 +518,7 @@
         "I'm finished" — it goes back to its normal Wi-Fi then, or by itself after 10 minutes of nothing happening.
         Uploads take seconds instead of minutes. <span id="hsTwo">With a USB Wi-Fi adapter plugged in, the adapter keeps the internet
         and the Pi's built-in Wi-Fi does this.</span></div>
+      </div>
     </div>
     <div class="hint">Networks you join here are saved on the slideshow (its <b>wifi.txt</b>), so it joins them by itself
       next time. A <b>wifi.txt</b> on a USB stick plugged into the slideshow is added to it too.
@@ -2000,7 +2023,7 @@
       'Plugged in: ' + w.adapters.map(a => a.name + (a.hotspot ? ' (the slideshow\'s own Wi-Fi)' : '')).join(', ') +
       (w.choice === 'usb' && !w.adapters.some(a => a.kind === 'usb') ? ' — no USB adapter found, using the built-in one' : '');
     }
-    $('wifiStatus').innerHTML = kv('Wi-Fi', state[0], state[1]) + (w.adapter && w.state === 'connected' ? kv('Using', esc(w.adapter)) : '') + (w.ip ? kv('Address', esc(w.ip)) : '') +
+    $('wifiStatus').innerHTML = kv('Wi-Fi', state[0], state[1]) + (w.adapter && w.state === 'connected' && w.pick === undefined ? kv('Using', esc(w.adapter)) : '') + (w.ip ? kv('Address', esc(w.ip)) : '') +
       kv('Ethernet cable', w.ethernet ? 'Connected' : 'Not connected', w.ethernet ? 'good' : '') +
       kv('Internet', w.internet ? 'Yes' : 'No', w.internet ? 'good' : 'bad') +
       kv('Clock on screen', w.clock ? 'Showing' : 'Hidden (no internet)', w.clock ? 'good' : 'bad');
@@ -2063,22 +2086,42 @@
   }
 
   // Wyse: no built-in Wi-Fi — the drop-down lists the USB adapters plugged in, each with its signal and job
-  const ROLE = { internet: 'internet', hotspot: 'slideshow\'s own Wi-Fi', bluetooth: 'Bluetooth / stand-in', spare: 'stand-in' };
-  const ROLE_LONG = { hotspot: 'slideshow\'s own Wi-Fi (fast upload)', bluetooth: 'Bluetooth for the remote, and stands in if the internet drops',
-                      spare: 'not used — stands in if the internet drops' };
+  const TAG = { internet: ['Internet', 'ok'], hotspot: ['Own Wi-Fi', 'acc'], bluetooth: ['Bluetooth', ''], spare: ['Spare', ''] };
+  const NOTE = { bluetooth: 'Stands in if the internet drops', spare: 'Stands in if the internet drops' };
+  const bars4 = (n, col) => '<span class="bars4">' + [1, 30, 55, 75].map((t, k) =>
+    `<i style="height:${4 + k * 3}px${n >= t ? ';background:' + col : ''}"></i>`).join('') + '</span>';
+  let hsOpen = null;                 // (the own-Wi-Fi tab: opened or closed by hand this visit)
+  $('hsHead').onclick = () => {
+    if (!$('hsBox').classList.contains('tab')) return;
+    hsOpen = !$('hsBox').classList.contains('open');
+    $('hsBox').classList.toggle('open', hsOpen);
+  };
   function showAdapters(w) {
     const sel = $('wifiAdapter'), ads = w.adapters || [];
-    $('wifiAdapterLabel').textContent = 'Wi-Fi adapter for the internet';
+    $('wifiAdapterLabel').textContent = 'Use for the internet';
+    $('adList').hidden = false;
+    $('adList').innerHTML = !ads.length ? '<div class="ad-lbl">No Wi-Fi adapter plugged in</div>' :
+      `<div class="ad-lbl">Wi-Fi adapters${w.ssid ? ' · signal to ' + esc(w.ssid) : ''}</div>` + ads.map(a => {
+        const [tag, cls] = TAG[a.role] || ['', ''], col = { ok: 'var(--ok)', acc: 'var(--acc)' }[cls] || 'var(--dim)';
+        const note = a.standIn ? 'Standing in — the internet one is stuck' : a.role === 'hotspot' && a.combo ? 'Bluetooth may drop while this is on' : NOTE[a.role];
+        return `<div class="ad${a.role === 'internet' ? ' on' : ''}"><div><b>${esc(a.label)}</b><small>${esc(a.chip || a.dev)}</small>` +
+          (note ? `<small class="n">${note}</small>` : '') + `</div><div class="r"><div class="sig">${a.sees ? bars4(a.sees, col) : ''}<span>${a.sees ? a.sees + '%' : '—'}</span></div>` +
+          `<span class="ad-tag ${cls}">${tag}</span></div></div>`;
+      }).join('');
     if (document.activeElement !== sel) {
-      const inet = ads.find(a => a.role === 'internet');
-      sel.innerHTML = `<option value="auto">Automatic — best signal${w.pick === 'auto' && inet ? ' (now ' + esc(inet.label) + ')' : ''}</option>` +
-        ads.map(a => `<option value="${esc(a.dev)}"${a.hotspot ? ' disabled' : ''}>${esc(a.label)}${a.sees ? ' · ' + a.sees + '%' : ''} · now: ${ROLE[a.role]}${a.standIn ? ' (standing in)' : ''}</option>`).join('');
+      sel.innerHTML = '<option value="auto">Automatic — best signal</option>' +
+        ads.map(a => `<option value="${esc(a.dev)}"${a.hotspot ? ' disabled' : ''}>${esc(a.label)}</option>`).join('');
       sel.value = ads.some(a => a.dev === w.pick) ? w.pick : 'auto';
     }
-    const two = ads.filter(a => a.combo).length && ads.length === 2 && ads.some(a => a.combo && a.role === 'hotspot');
-    $('adapterText').innerHTML = !ads.length ? 'No Wi-Fi adapter plugged in' :
-      ads.filter(a => a.role !== 'internet').map(a => `${esc(a.label)}: ${ROLE_LONG[a.role]}${a.sees && !a.hotspot ? ' · hears your Wi-Fi at ' + a.sees + '%' : ''}`).join('<br>') +
-      (two ? '<br>(With only two plugged in, fast upload uses the Bluetooth dongle — the remote\'s Bluetooth may drop while it\'s on.)' : '');
+    $('adapterText').textContent = '';
+    // the slideshow's own Wi-Fi: a tab, folded away unless this phone is on it
+    const hs = w.hotspot || {}, box = $('hsBox');
+    box.classList.add('tab');
+    const mins = hs.active && hs.left > 0 ? Math.max(1, Math.ceil(hs.left / 60)) : 0;
+    $('hsPill').hidden = false;
+    $('hsPill').textContent = hs.active ? (hs.persistent ? 'On' : 'On' + (mins ? ' · ' + mins + ' min left' : '')) : 'Off';
+    $('hsPill').classList.toggle('on', !!hs.active);
+    box.classList.toggle('open', hsOpen !== null ? hsOpen : !!WIFI_MODE);
   }
 
   $('wifiAdapter').onchange = async () => {
