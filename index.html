@@ -217,10 +217,6 @@
     background: rgba(76,157,255,.15); color: var(--acc); margin: 2px 0 0 8px; }
   .wkbar { margin-top: 8px; padding: 9px 11px; border-radius: 10px; background: rgba(76,157,255,.12); color: var(--acc); font-size: 14px; }
   .wkbar b { color: var(--text); } .wkbar span { color: var(--dim); font-size: 12.5px; }
-  .od { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px; background: #0f1522; }
-  .od .r { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
-  .od .r:first-child { border: 0; } .od .r span { color: var(--dim); white-space: nowrap; }
-  .od .r b { text-align: right; font-weight: 600; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -447,21 +443,6 @@
     <b id="vidKeepTitle">Keep this resolution?</b>
     <div class="sub" id="vidKeepLeft"></div>
     <div class="two"><button class="big" id="vidKeepYes" type="button">Keep</button><button class="ghost big" id="vidKeepNo" type="button">Go back</button></div>
-  </div>
-
-  <div class="card fold" id="odCard" hidden>
-    <h2>Automatic Slideshow Update <span class="fold-badge" id="odBadge"></span></h2>
-    <div class="sub">Keeps the slideshow showing the newest version of one PowerPoint kept in OneDrive. Share the
-      file as “Anyone with the link” and paste the link here. Edit that same file in OneDrive and the TV follows.</div>
-    <div class="field" style="margin-top:10px"><label for="odLink">OneDrive file link</label>
-      <input type="text" inputmode="url" id="odLink" placeholder="https://…sharepoint.com/:p:/…" autocomplete="off" spellcheck="false" style="width:100%"></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><button class="ghost" id="odSave" type="button">Save link</button>
-      <button class="ghost" id="odCheck" type="button">Check</button></div>
-    <div class="od" id="odInfo" hidden></div>
-    <div class="row" style="margin-top:6px"><label for="odAuto">Update automatically when it goes to sleep</label>
-      <label class="switch"><input type="checkbox" id="odAuto"><span></span></label></div>
-    <button class="ghost big" id="odUpdate" type="button" style="width:100%;margin-top:10px">Update now</button>
-    <div class="sub" id="odText" style="margin-top:6px"></div>
   </div>
 
   <div class="card fold" id="bakCard">
@@ -1212,7 +1193,6 @@
     drawVideo(r.video);
     showUpdate(r.update || null);
     showOnline(r.online || null);
-    showOD(r.onedrive || null);
     showRemember(r.remember || null);
     if (typeof r.logProblems === 'number') {
       const pr = r.logProblems, wn = r.logWarnings || 0;
@@ -2175,67 +2155,6 @@
     $('hsPill').textContent = hs.active ? (hs.persistent ? 'On' : 'On' + (mins ? ' · ' + mins + ' min left' : '')) : 'Off';
     $('hsPill').classList.toggle('on', !!hs.active);
     box.classList.toggle('open', hsOpen !== null ? hsOpen : !!WIFI_MODE);
-  }
-
-  // ---- Automatic Slideshow Update (one PowerPoint from a OneDrive link) ----
-  let odPoll = null;
-  function odWhen(t) {
-    if (!t) return '';
-    const d = new Date(t * 1000), now = new Date();
-    const same = d.toDateString() === now.toDateString();
-    return (same ? '' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ') +
-      d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  }
-  function showOD(od) {
-    $('odCard').hidden = !od || !od.available;
-    if (!od || !od.available) return;
-    if (document.activeElement !== $('odLink') && !$('odLink').dataset.typed)
-      $('odLink').placeholder = od.set ? od.link + '  (saved — paste a new one to change it)' : 'https://…sharepoint.com/:p:/…';
-    $('odAuto').checked = !!od.auto;
-    $('odAuto').disabled = !od.set;
-    $('odCheck').disabled = $('odUpdate').disabled = !od.set || !!od.busy;
-    $('odUpdate').classList.toggle('ghost', od.status !== 'new');
-    const f = od.found || {};
-    $('odInfo').hidden = !od.set || !(od.found || od.file);
-    $('odInfo').innerHTML = [
-      f.name ? ['In OneDrive', esc(f.name) + (f.modified ? ' · ' + esc(odWhen(Date.parse(f.modified) / 1000)) : '')] : null,
-      ['Showing from it', od.file ? esc(od.file) + (od.updated ? ' · downloaded ' + esc(odWhen(od.updated)) : '') : 'Not downloaded yet'],
-      od.checked ? ['Last checked', esc(odWhen(od.checked))] : null,
-    ].filter(Boolean).map(([a, b]) => `<div class="r"><span>${a}</span><b>${b}</b></div>`).join('');
-    if (od.busy) badge('odBadge', od.busy === 'downloading' ? 'Downloading…' : 'Checking…', true);
-    else if (!od.set) badge('odBadge', 'Not set up');
-    else if (od.error) badge('odBadge', 'Problem', 'bad');
-    else if (od.status === 'new' || (od.found && !od.file)) badge('odBadge', 'Update available', 'amber');
-    else if (od.status === 'current') badge('odBadge', 'Up to date', true);
-    else badge('odBadge', od.status === 'unknown' ? 'Not sure — Update now' : '');
-    $('odText').textContent = od.busy ? (od.busy === 'downloading' ? 'Downloading from OneDrive…' : 'Asking OneDrive…')
-      : od.error ? 'Couldn’t: ' + od.error : (od.done || (od.auto && od.set ? 'It checks OneDrive each time it goes to sleep, and downloads a newer version then.' : ''));
-    clearTimeout(odPoll);
-    if (od.busy) odPoll = setTimeout(refresh, 2500);
-  }
-  $('odLink').oninput = () => { $('odLink').dataset.typed = $('odLink').value ? '1' : ''; };
-  $('odSave').onclick = async () => {
-    const link = $('odLink').value.trim();
-    if (!link) { say('Paste the OneDrive link first', true); return; }
-    try {
-      const r = await request({ cmd: 'odLink', link, auto: true });
-      if (r && r.ok === false) { say(r.msg || 'Couldn’t save that link', true); return; }
-      $('odLink').value = ''; $('odLink').dataset.typed = '';
-      say('Link saved — checking it now'); showOD(r.onedrive);
-    } catch (e) { say('Couldn’t save the link', true); }
-  };
-  $('odAuto').onchange = async () => {
-    try { const r = await request({ cmd: 'odLink', auto: $('odAuto').checked }); if (r && r.onedrive) showOD(r.onedrive); }
-    catch (e) { say('Couldn’t change that', true); }
-  };
-  for (const [id, cmd] of [['odCheck', 'odCheck'], ['odUpdate', 'odUpdate']]) {
-    $(id).onclick = async () => {
-      try {
-        const r = await request({ cmd });
-        if (r && r.ok === false) { say(r.msg || 'Couldn’t do that', true); return; }
-        showOD(r.onedrive);
-      } catch (e) { say('Couldn’t reach the slideshow', true); }
-    };
   }
 
   // ---- Back up / restore settings (a file on the phone; the slideshow checks every value on restore)
