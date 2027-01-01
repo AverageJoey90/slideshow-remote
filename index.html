@@ -34,6 +34,14 @@
     background: rgba(255,255,255,.07); border-radius: 999px; padding: 2px 9px; white-space: nowrap; flex: none; }
   .fold-badge:empty { display: none; }
   .fold-badge.new { background: rgba(76,217,138,.18); color: var(--ok); }
+  /* Community sources: one line each, with a coloured dot */
+  .hs { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+  .hs:last-child { border-bottom: 0; }
+  .hs .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+  .hs .s-ok { background: #4cd98a; } .hs .s-warn { background: #ffb347; } .hs .s-bad { background: #ff5b5b; } .hs .s-none { background: #6b7a99; }
+  .hs b { display: block; font-size: 14px; font-weight: 600; }
+  .hs small { display: block; font-size: 12.5px; color: var(--dim); margin-top: 2px; line-height: 1.35; }
+  .fold-badge.amber { background: rgba(255,179,71,.18); color: #ffb347; }
   .fold-badge.bad { background: rgba(255,107,107,.16); color: var(--bad); }
   .fold-badge.amber { background: rgba(245,185,66,.18); color: #f5b942; }
   button { font: inherit; border: 0; border-radius: 12px; padding: 12px 16px; background: var(--acc); color: #fff; font-weight: 600; cursor: pointer; }
@@ -363,6 +371,11 @@
     <div class="row"><label for="eventsBrislington">Brislington West &amp; East, Stockwood</label><label class="switch"><input type="checkbox" id="eventsBrislington" data-key="eventsBrislington"><span></span></label></div>
     <div class="row"><label for="eventsBroadbury">Broadbury Road team overview</label><label class="switch"><input type="checkbox" id="eventsBroadbury" data-key="eventsBroadbury"><span></span></label></div>
     <button class="ghost" id="eventsNow" type="button" style="width:100%;margin-top:10px">Make the slides now</button>
+    <div id="evHealth" hidden style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Sources</div><div id="evHealthRead" style="font-size:12px;color:var(--dim)"></div></div>
+      <div id="evHealthList"></div>
+      <div id="evHealthNote" style="font-size:12.5px;color:var(--dim);margin-top:8px" hidden></div>
+    </div>
     <p class="hint">Each area page shows its team, the next police event and what's on in the community; the overview shows all four teams and their priorities. They're read from the websites and made once a day, an hour before the slideshow wakes, and spread evenly through the slideshow with the news slides. "Make the slides now" reads the websites again straight away (about a minute).</p>
   </div>
 
@@ -1260,6 +1273,7 @@
     }
     $('radioOn').checked = !!r.radio;
     showRadioBuffer(r.radioBuf || null, r.running);
+    drawEvHealth(r);
     badge('radioBadge', r.radio ? 'Playing' : 'Off', !!r.radio);
 
     const left = r.pairing || 0;
@@ -1289,6 +1303,36 @@
       'Plug in a USB Bluetooth adapter for better range — it\'s used instead automatically.';
   }
 
+  // ---------- Community sources: how each one got on at the last read
+  function drawEvHealth(r) {
+    const c = (r && r.settings) || cfg || {};
+    if (c.eventsKnowle === undefined) return;
+    const keys = ['eventsKnowle', 'eventsBedminster', 'eventsHartcliffe', 'eventsBrislington', 'eventsBroadbury'];
+    const on = keys.filter(k => c[k] !== false).length;
+      const h = r && r.evHealth, srcs = (h && h.sources) || [];
+      const trouble = srcs.filter(x => x.state === 'warn' || x.state === 'bad').length;
+      badge('eventsBadge', !on ? 'Turned Off' : trouble ? '⚠ ' + trouble + (trouble === 1 ? ' source' : ' sources') : on + ' of 5 on',
+            !on ? '' : trouble ? '' : 'good');
+      $('eventsBadge').classList.toggle('amber', !!(on && trouble));
+      $('evHealth').hidden = !srcs.length;
+      if (srcs.length) {
+        const when = h.read ? new Date(h.read) : null, today = when && when.toDateString() === new Date().toDateString();
+        $('evHealthRead').textContent = when ? 'read ' + (today ? 'today' : when.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })) +
+          ' at ' + pad(when.getHours()) + ':' + pad(when.getMinutes()) : '';
+        const list = $('evHealthList');
+        list.textContent = '';
+        srcs.forEach(x => {
+          const row = document.createElement('div'); row.className = 'hs';
+          const d = document.createElement('span'); d.className = 'dot s-' + x.state;
+          const t = document.createElement('div'), b = document.createElement('b'), sm = document.createElement('small');
+          b.textContent = x.name; sm.textContent = x.text || '';
+          t.append(b, sm); row.append(d, t); list.append(row);
+        });
+        const lo = h.left_off || 0;
+        $('evHealthNote').hidden = !lo;
+        $('evHealthNote').textContent = lo ? lo + (lo === 1 ? ' event' : ' events') + ' left off for bad language' : '';
+      }
+  }
   function fillSettings() {
     document.querySelectorAll('[data-key]').forEach(el => {
       const v = cfg[el.dataset.key];
@@ -1317,11 +1361,7 @@
     $('asfSlideRow').hidden = cfg.asfSlide === undefined;
     $('utilBox').hidden = cfg.utilSlide === undefined;
     $('eventsCard').hidden = cfg.eventsKnowle === undefined;   // (only the Wyse has it)
-    {
-      const keys = ['eventsKnowle', 'eventsBedminster', 'eventsHartcliffe', 'eventsBrislington', 'eventsBroadbury'];
-      const on = keys.filter(k => cfg[k] !== false).length;
-      badge('eventsBadge', on ? on + ' of 5 on' : 'Turned Off', on ? 'good' : '');
-    }
+    drawEvHealth(Object.assign({}, state, { settings: cfg }));
     $('wxwBox').hidden = cfg.wxWarnSlide === undefined;      // (only the Wyse has it)
     $('newsNeedPhotoRow').hidden = cfg.newsNeedPhoto === undefined;
     $('newsPhotoFallbackRow').hidden = cfg.newsPhotoFallback === undefined;
