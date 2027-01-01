@@ -339,6 +339,11 @@
         <div class="field" style="margin-top:6px"><label for="wxWarnAreas">Areas (as the Met Office names them)</label><input type="text" id="wxWarnAreas" data-key="wxWarnAreas" maxlength="200" autocomplete="off" placeholder="Bristol, North Somerset"></div>
         <p class="hint">Only shown while a yellow, amber or red warning covers one of these areas, spread through the slideshow with the news slides. Use the council names, separated by commas.</p>
       </div>
+      <div id="eventsBox">
+        <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Community events</div>
+        <div class="row"><label for="eventsKnowle">Knowle, Filwood, Hengrove &amp; Whitchurch</label><label class="switch"><input type="checkbox" id="eventsKnowle" data-key="eventsKnowle"><span></span></label></div>
+        <p class="hint">A "What's on locally" page: the next police event from the three ward pages, and community events from Knowle West and the Hengrove and Whitchurch churches. Spread through the slideshow with the news slides.</p>
+      </div>
       <div id="utilBox">
         <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Utility incidents</div>
         <div class="row"><label for="utilSlide">Power cut, water and gas slides</label><label class="switch"><input type="checkbox" id="utilSlide" data-key="utilSlide"><span></span></label></div>
@@ -1305,6 +1310,7 @@
     $('fedSlideRow').hidden = cfg.fedSlide === undefined;
     $('asfSlideRow').hidden = cfg.asfSlide === undefined;
     $('utilBox').hidden = cfg.utilSlide === undefined;
+    $('eventsBox').hidden = cfg.eventsKnowle === undefined;   // (only the Wyse has it)
     $('wxwBox').hidden = cfg.wxWarnSlide === undefined;      // (only the Wyse has it)
     $('newsNeedPhotoRow').hidden = cfg.newsNeedPhoto === undefined;
     $('newsPhotoFallbackRow').hidden = cfg.newsPhotoFallback === undefined;
