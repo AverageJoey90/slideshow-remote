@@ -339,15 +339,6 @@
         <div class="field" style="margin-top:6px"><label for="wxWarnAreas">Areas (as the Met Office names them)</label><input type="text" id="wxWarnAreas" data-key="wxWarnAreas" maxlength="200" autocomplete="off" placeholder="Bristol, North Somerset"></div>
         <p class="hint">Only shown while a yellow, amber or red warning covers one of these areas, spread through the slideshow with the news slides. Use the council names, separated by commas.</p>
       </div>
-      <div id="eventsBox">
-        <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Community events</div>
-        <div class="row"><label for="eventsKnowle">Knowle, Filwood, Hengrove &amp; Whitchurch</label><label class="switch"><input type="checkbox" id="eventsKnowle" data-key="eventsKnowle"><span></span></label></div>
-        <div class="row"><label for="eventsBedminster">Bedminster, Southville &amp; Windmill Hill</label><label class="switch"><input type="checkbox" id="eventsBedminster" data-key="eventsBedminster"><span></span></label></div>
-        <div class="row"><label for="eventsHartcliffe">Hartcliffe, Withywood &amp; Bishopsworth</label><label class="switch"><input type="checkbox" id="eventsHartcliffe" data-key="eventsHartcliffe"><span></span></label></div>
-        <div class="row"><label for="eventsBrislington">Brislington &amp; Stockwood</label><label class="switch"><input type="checkbox" id="eventsBrislington" data-key="eventsBrislington"><span></span></label></div>
-        <div class="row"><label for="eventsBroadbury">Broadbury Road team overview (all four teams and their priorities)</label><label class="switch"><input type="checkbox" id="eventsBroadbury" data-key="eventsBroadbury"><span></span></label></div>
-        <p class="hint">A "What's on locally" page for each group of areas: the neighbourhood team with their photos, the next police event from the ward pages, and community events up to 6 weeks ahead. Each is spread through the slideshow with the news slides.</p>
-      </div>
       <div id="utilBox">
         <div style="margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)">Utility incidents</div>
         <div class="row"><label for="utilSlide">Power cut, water and gas slides</label><label class="switch"><input type="checkbox" id="utilSlide" data-key="utilSlide"><span></span></label></div>
@@ -362,6 +353,17 @@
       <div class="row" id="copBrandedBgRow"><label for="copBrandedBg">College of Policing: use a branded background when there's no photo</label><label class="switch"><input type="checkbox" id="copBrandedBg" data-key="copBrandedBg"><span></span></label></div>
       <p class="hint">Their navy with the squares from their logo. Their website doesn't let the slideshow in, so their stories come without photos.</p>
     </div>
+  </div>
+
+  <div class="card" id="eventsCard" hidden>
+    <h2>Community &amp; team slides <span class="fold-badge" id="eventsBadge"></span></h2>
+    <div class="row"><label for="eventsKnowle">Knowle, Filwood, Hengrove &amp; Whitchurch</label><label class="switch"><input type="checkbox" id="eventsKnowle" data-key="eventsKnowle"><span></span></label></div>
+    <div class="row"><label for="eventsBedminster">Bedminster, Southville &amp; Windmill Hill</label><label class="switch"><input type="checkbox" id="eventsBedminster" data-key="eventsBedminster"><span></span></label></div>
+    <div class="row"><label for="eventsHartcliffe">Hartcliffe &amp; Withywood, Bishopsworth</label><label class="switch"><input type="checkbox" id="eventsHartcliffe" data-key="eventsHartcliffe"><span></span></label></div>
+    <div class="row"><label for="eventsBrislington">Brislington West &amp; East, Stockwood</label><label class="switch"><input type="checkbox" id="eventsBrislington" data-key="eventsBrislington"><span></span></label></div>
+    <div class="row"><label for="eventsBroadbury">Broadbury Road team overview</label><label class="switch"><input type="checkbox" id="eventsBroadbury" data-key="eventsBroadbury"><span></span></label></div>
+    <button class="ghost" id="eventsNow" type="button" style="width:100%;margin-top:10px">Make the slides now</button>
+    <p class="hint">Each area page shows its team, the next police event and what's on in the community; the overview shows all four teams and their priorities. They're read from the websites and made once a day, an hour before the slideshow wakes, and spread evenly through the slideshow with the news slides. "Make the slides now" reads the websites again straight away (about a minute).</p>
   </div>
 
   <div class="card fold" id="sleepCard">
@@ -1314,7 +1316,12 @@
     $('fedSlideRow').hidden = cfg.fedSlide === undefined;
     $('asfSlideRow').hidden = cfg.asfSlide === undefined;
     $('utilBox').hidden = cfg.utilSlide === undefined;
-    $('eventsBox').hidden = cfg.eventsKnowle === undefined;   // (only the Wyse has it)
+    $('eventsCard').hidden = cfg.eventsKnowle === undefined;   // (only the Wyse has it)
+    {
+      const keys = ['eventsKnowle', 'eventsBedminster', 'eventsHartcliffe', 'eventsBrislington', 'eventsBroadbury'];
+      const on = keys.filter(k => cfg[k] !== false).length;
+      badge('eventsBadge', on ? on + ' of 5 on' : 'Turned Off', on ? 'good' : '');
+    }
     $('wxwBox').hidden = cfg.wxWarnSlide === undefined;      // (only the Wyse has it)
     $('newsNeedPhotoRow').hidden = cfg.newsNeedPhoto === undefined;
     $('newsPhotoFallbackRow').hidden = cfg.newsPhotoFallback === undefined;
@@ -1432,6 +1439,7 @@
   $('playBtn').onclick = () => { const play = !state.playing; $('playBtn').textContent = play ? 'Pause' : 'Play'; state.playing = play; action(play ? 'play' : 'pause'); };
   $('radioOn').onchange = () => action($('radioOn').checked ? 'radioOn' : 'radioOff');
   $('testBanner').onclick = () => { action('testBanner'); say('Banner showing for 30 seconds'); };
+  $('eventsNow').onclick = () => { action('eventsNow'); say('Reading the websites and making the slides — about a minute'); };
   $('wakeBtn').onclick = () => { action('wake', { minutes: 60 }); say('Waking the slideshow for 1 hour'); };
   $('sleepNowBtn').onclick = () => { action('sleepNow'); say('Going to sleep — tap "Wake for 1 hour" to wake it'); };
 
